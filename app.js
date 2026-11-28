@@ -815,7 +815,7 @@ function sleepLinks() {
   return out;
 }
 function sleepCard() {
-  if (S.sleepNow) return `<div class="banner row"><div class="sp"><b>🌙 Đang ngủ từ ${tmStr(S.sleepNow.bed)}</b><div class="sub">Sáng dậy bấm nút để tính giấc ngủ.</div></div><button class="btn pri sm" data-a="sleepWake">☀️ Thức dậy</button></div>`;
+  if (S.sleepNow) return `<div class="banner row"><div class="sp"><b>🌙 Đang ngủ từ ${tmStr(S.sleepNow.bed)}</b><div class="sub">Sáng dậy bấm nút để tính giấc ngủ. Bấm nhầm thì chạm Huỷ.</div></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn pri sm" data-a="sleepWake">☀️ Thức dậy</button><button class="btn sm" data-a="sleepCancel">✕ Huỷ</button></div></div>`;
   const e = S.sleep.find(x => x.d === dk());
   return `<div class="card row"><div class="sp"><b>😴 Giấc ngủ</b><div class="sub">${e ? `${durStr(slDur(e))} (${tmStr(e.bed)} → ${tmStr(e.wake)})${e.q ? ' · ' + QI[e.q - 1] : ''}` : 'Chưa ghi đêm qua'}</div></div>${e ? '<a class="btn sm" href="#/sleep">Chi tiết</a>' : '<a class="btn sm" href="#/sleep">Ghi đêm qua</a>'}<button class="btn pri sm" data-a="sleepStart">🌙 Đi ngủ</button></div>`;
 }
@@ -1269,7 +1269,7 @@ const A = {
   subCaf() { const mg = num($('#sc-mg').value); if (mg <= 0) return toast('Nhập lượng caffeine (mg)'); (S.food[dk()] = S.food[dk()] || []).push({ n: ($('#sc-name').value || '').trim() || 'Caffeine (nhập tay)', k: 0, p: 0, q: 1, t: $('#sc-t').value || nowT(), caf: mg }); save(); toast('Đã lưu ' + Math.round(mg) + ' mg caffeine'); rerender(); },
   subAlc() { const ml = num($('#sa-ml').value), abv = num($('#sa-abv').value); if (ml <= 0 || abv <= 0) return toast('Nhập thể tích và nồng độ'); const eth = ml * abv / 100 * 0.789; (S.food[dk()] = S.food[dk()] || []).push({ n: ($('#sa-name').value || '').trim() || 'Rượu bia (nhập tay)', k: Math.round(eth * 7), p: 0, q: 1, t: $('#sa-t').value || nowT(), eth: round(eth, 1), alc: 1 }); save(); toast('Đã lưu ' + round(eth / 10, 1) + ' đơn vị cồn'); rerender(); },
   sleepStart() { S.sleepNow = { bed: Date.now() }; save(); toast('Chúc bạn ngủ ngon 🌙'); rerender(); },
-  sleepCancel() { S.sleepNow = null; save(); rerender(); },
+  sleepCancel() { if (!S.sleepNow) return; if (Date.now() - S.sleepNow.bed > 120000 && !confirm('Huỷ việc đi ngủ lúc ' + tmStr(S.sleepNow.bed) + '?')) return; S.sleepNow = null; save(); toast('Đã huỷ'); rerender(); },
   sleepWake() {
     const b = S.sleepNow ? tmStr(S.sleepNow.bed) : S.profile.bedTarget || '23:00';
     modal(`<div class="row"><h3 class="sp">Chào buổi sáng ☀️</h3><button class="btn sm" data-a="closeModal">Đóng</button></div><div class="grid2"><div><label>Đi ngủ lúc</label><input id="sw-bed" type="time" value="${b}"></div><div><label>Thức dậy lúc</label><input id="sw-wake" type="time" value="${nowT()}"></div></div><label>Chất lượng giấc ngủ</label><select id="sw-q"><option value="0">Chưa đánh giá</option>${QT.map((t, i) => `<option value="${i + 1}" ${i === 2 ? 'selected' : ''}>${QI[i]} ${t}</option>`).join('')}</select><button class="btn pri block mt" data-a="sleepFinish">Lưu giấc ngủ</button>`);
