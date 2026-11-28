@@ -19,10 +19,10 @@ const fmtDur = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 6
 /* ---------- Trạng thái ---------- */
 const KEY = 'fittrack-vn-v1';
 const defaults = () => ({
-  profile: { name: '', sex: 'm', age: 30, height: 170, weight: 70, goalWeight: 0, goal: 'recomp', activity: 1.375, weeklyGoal: 3, rest: 90, accent: '#B7E21E', mode: 'auto' },
+  profile: { name: '', sex: 'm', age: 30, height: 170, weight: 70, goalWeight: 0, goal: 'recomp', activity: 1.375, weeklyGoal: 3, rest: 90, accent: '#B7E21E', mode: 'auto', sleepGoal: 7.5, bedTarget: '23:00' },
   remind: { on: false, days: [1, 3, 5], time: '18:00' }, deload: { on: false, start: 0, last: 0, every: 6 }, customFoods: [],
   routines: JSON.parse(JSON.stringify(DEFAULT_ROUTINES)), customEx: [],
-  sessions: [], cardio: [], body: [], food: {}, water: {}, active: null, updated: 0, health: { records: [], imaging: [], notes: [], recheck: '' }, reportSeen: '', waterLog: {}, seeded: ['home', 'arms'], equip: { dbOpts: [5, 10, 15], dbBar: 0 },
+  sessions: [], cardio: [], body: [], food: {}, water: {}, active: null, updated: 0, health: { records: [], imaging: [], notes: [], recheck: '' }, reportSeen: '', sleep: [], sleepNow: null, waterLog: {}, seeded: ['home', 'arms'], equip: { dbOpts: [5, 10, 15], dbBar: 0 },
 });
 let S = load(); migrate();
 function load() {
@@ -127,7 +127,7 @@ const head = (t, back) => `<div class="head">${back ? `<a class="back" href="${b
 const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋️', 'Tập'], ['#/food', 'food', '🍚', 'Ăn uống'], ['#/progress', 'progress', '📈', 'Tiến độ'], ['#/profile', 'profile', '👤', 'Hồ sơ']];
 function drawNav(route) {
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -154,7 +154,7 @@ function vHome() {
     <div class="row mt"><button class="btn" data-a="start" data-id="${nx.id}">Bắt đầu</button><a class="btn" href="#/train" style="background:transparent;color:var(--acc-ink);border:1px solid var(--acc-ink)">Chọn buổi khác</a></div></div>`;
   }
   return `<div class="sub">${hi}${p.name ? ', ' + esc(p.name) : ''}</div><h1>Hôm nay</h1>${top}
-  ${reportBanner()}${healthCard()}${todayCard()}
+  ${reportBanner()}${sleepCard()}${healthCard()}${todayCard()}
   <h2>Tuần này</h2><div class="card"><div class="row"><div class="dots">${dots}</div><span class="sp"></span><b>${w.sessions}/${p.weeklyGoal} buổi tạ</b></div>
   <div class="sub mt">Chạy/cardio: ${round(w.km, 1)} km · ${Math.round(w.cardioMin)} phút · Chuỗi tuần đạt mục tiêu: ${weekStreak()} 🔥</div></div>
   <h2>Dinh dưỡng hôm nay</h2><a class="card" href="#/food" style="display:block"><div class="row"><b>${Math.round(ft.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><b>${Math.round(ft.p)}</b><span class="sub">/ ${t.protein}g đạm</span></div>
@@ -492,7 +492,7 @@ function vProgress() {
     lift = `<select data-in="progEx">${used.map(id => `<option value="${id}" ${id === progEx ? 'selected' : ''}>${esc(exOf(id).name)}</option>`).join('')}</select><div class="sub mt">${ex.type === 'time' ? 'Thời gian tốt nhất mỗi buổi (giây)' : 'Sức mạnh ước tính (1RM) mỗi buổi, kg'}</div>${lineChart(pts)}`;
   } else lift = '<div class="empty">Hoàn thành vài buổi tập để xem tiến bộ từng bài.</div>';
   return `${head('Tiến độ')}<div class="grid3"><div class="stat"><b>${t}</b><span>Buổi tạ</span></div><div class="stat"><b>${round(tv / 1000, 1)}t</b><span>Tổng tạ</span></div><div class="stat"><b>${round(km, 1)}</b><span>Km đã chạy</span></div></div>
-  <div class="grid2 mt"><a class="btn" href="#/body">⚖️ Cân nặng & số đo</a><a class="btn" href="#/cardio">🏃 Cardio</a></div><div class="grid2 mt"><a class="btn" href="#/report">📊 Báo cáo tuần</a><a class="btn" href="#/health">🩺 Sức khoẻ</a></div>
+  <div class="grid2 mt"><a class="btn" href="#/body">⚖️ Cân nặng & số đo</a><a class="btn" href="#/cardio">🏃 Cardio</a></div><div class="grid2 mt"><a class="btn" href="#/report">📊 Báo cáo tuần</a><a class="btn" href="#/health">🩺 Sức khoẻ</a></div><a class="btn block mt" href="#/sleep">😴 Giấc ngủ</a>
   ${vInsights()}
   <h2>Số buổi tạ mỗi tuần</h2><div class="card">${barChart(cnt)}</div><h2>Khối lượng tạ mỗi tuần (tấn)</h2><div class="card">${barChart(vol)}</div><h2>Tiến bộ theo bài</h2><div class="card">${lift}</div>${vTiming()}`;
 }
@@ -578,6 +578,7 @@ function vInsights() {
   const add = (lvl, title, body) => I.push({ lvl, title, body });
   const ss = [...S.sessions].sort((a, b) => a.date - b.date), first = ss.length ? ss[0].date : now, histDays = (now - first) / DAY;
   const kpi = { adh: null, kc: null, pr: null, wt: null };
+  sleepInsights(14).slice(0, 2).forEach(x => add(x.lvl, x.title, x.body));
   if (uricHigh()) {
     const since = dk(now - 14 * DAY), ents = Object.keys(S.food).filter(k => k >= since).flatMap(k => S.food[k]), bad = ents.filter(f => f.pur || f.alc);
     const wd = Object.keys(S.water).filter(k => k >= since && S.water[k] > 0).map(k => S.water[k]), wavg = avgOf(wd);
@@ -706,6 +707,86 @@ function vInsights() {
   return `<h2>Chỉ số chính</h2>${kp}${unlock}<h2>Nhận định của chuyên gia</h2>${cards || '<div class="empty">Chưa có nhận định.</div>'}<div class="sub" style="margin:6px 4px">Nhận định dựa trên quy tắc phổ biến trong huấn luyện và dinh dưỡng thể thao, mang tính tham khảo, không thay thế tư vấn y tế hay huấn luyện viên.</div>${charts.join('')}`;
 }
 
+/* ---------- Giấc ngủ ---------- */
+const slMin = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+const hmStr = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const tmStr = t => hmStr(slMin(t));
+const durStr = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + 'g' + String(m % 60).padStart(2, '0'); };
+const slGoal = () => S.profile.sleepGoal || 7.5;
+const shiftBed = m => (m - 1080 + 1440) % 1440, unshiftBed = x => (x + 1080) % 1440, shiftWake = m => (m - 720 + 1440) % 1440, unshiftWake = x => (x + 720) % 1440;
+const sdOf = a => { if (a.length < 2) return 0; const m = avgOf(a); return Math.sqrt(avgOf(a.map(x => (x - m) ** 2))); };
+const QI = ['😫', '😐', '🙂', '🤩'], QT = ['Kém', 'Tạm', 'Tốt', 'Rất tốt'];
+const slDur = x => (x.wake - x.bed) / 36e5;
+function mkSleep(dstr, bedHM, wakeHM, q) {
+  const wake = new Date(dstr + 'T' + wakeHM + ':00').getTime(); let bed = new Date(dstr + 'T' + bedHM + ':00').getTime(); if (bed >= wake) bed -= DAY;
+  const h = (wake - bed) / 36e5; if (!isFinite(h) || h < 1 || h > 16) return null;
+  return { id: uid(), d: dstr, bed, wake, q: q || 0 };
+}
+function putSleep(e) { S.sleep = S.sleep.filter(x => x.d !== e.d); S.sleep.push(e); S.sleep.sort((a, b) => a.wake - b.wake); }
+function sleepStats(days) {
+  const since = Date.now() - days * DAY, L = S.sleep.filter(x => x.wake >= since).sort((a, b) => a.wake - b.wake), n = L.length; if (!n) return { L, n };
+  const dur = L.map(slDur), bs = L.map(x => shiftBed(slMin(x.bed))), ws = L.map(x => shiftWake(slMin(x.wake)));
+  return { L, n, dur, avg: avgOf(dur), bed: unshiftBed(avgOf(bs)), wake: unshiftWake(avgOf(ws)), sdBed: sdOf(bs), sdWake: sdOf(ws), short: dur.filter(h => h < 6).length };
+}
+function sleepInsights(days = 14) {
+  const st = sleepStats(days), P = S.profile, goal = slGoal(), I = []; if (st.n < 3) return [{ lvl: 'info', title: 'Chưa đủ dữ liệu giấc ngủ', body: `Cần ít nhất 3 đêm có ghi để phân tích (hiện ${st.n}). Mỗi sáng ghi giờ đi ngủ và giờ dậy, hoặc bấm "Đi ngủ" tối và "Thức dậy" sáng.` }];
+  const diff = goal - st.avg;
+  if (diff > 0.5) I.push({ lvl: 'warn', title: 'Ngủ chưa đủ', body: `Trung bình ${durStr(st.avg)}/đêm, thiếu ${durStr(diff)} so với mục tiêu ${durStr(goal)} (${st.n} đêm). Nợ ngủ tích luỹ khoảng ${durStr(Math.max(0, diff * Math.min(7, st.n)))} trong 7 đêm gần nhất. Thiếu ngủ làm giảm sức mạnh, tăng thèm ăn và khó giảm mỡ.` });
+  else if (diff < -1.5) I.push({ lvl: 'info', title: 'Ngủ khá nhiều', body: `Trung bình ${durStr(st.avg)}/đêm, nhiều hơn mục tiêu ${durStr(goal)}. Nếu vẫn mệt, thời lượng không phải vấn đề chính, hãy xem chất lượng và độ đều giờ giấc.` });
+  else I.push({ lvl: 'good', title: 'Thời lượng ngủ đạt mục tiêu', body: `Trung bình ${durStr(st.avg)}/đêm (mục tiêu ${durStr(goal)}).` });
+  if (st.short >= 2) I.push({ lvl: 'warn', title: 'Nhiều đêm ngủ dưới 6 giờ', body: `${st.short}/${st.n} đêm dưới 6 giờ. Đêm ngủ ngắn nên giảm cường độ buổi tập hôm sau hoặc ưu tiên bài nhẹ.` });
+  if (st.sdBed > 60) I.push({ lvl: 'warn', title: 'Giờ đi ngủ không đều', body: `Giờ đi ngủ lệch trung bình ±${Math.round(st.sdBed)} phút (trung bình ${hmStr(st.bed)}). Đi ngủ cùng giờ mỗi ngày (±30 phút) giúp ngủ sâu hơn.` });
+  else if (st.n >= 4) I.push({ lvl: 'good', title: 'Giờ giấc khá đều', body: `Giờ đi ngủ lệch ±${Math.round(st.sdBed)} phút, trung bình ${hmStr(st.bed)}; giờ dậy trung bình ${hmStr(st.wake)}.` });
+  const bt = P.bedTarget || '23:00', late = shiftBed(slMin(new Date(2000, 0, 1, +bt.split(':')[0], +bt.split(':')[1]))) ; const lateBy = shiftBed(Math.round(st.bed)) - late;
+  if (lateBy > 45) I.push({ lvl: 'info', title: 'Đi ngủ muộn hơn mục tiêu', body: `Trung bình ${hmStr(st.bed)}, muộn ${Math.round(lateBy)} phút so với mục tiêu ${bt}. Hãy đặt nhắc "chuẩn bị đi ngủ" 30 phút trước.` });
+  const mids = st.L.map(x => ({ we: [0, 6].includes(new Date(x.wake).getDay()), m: shiftBed(slMin(x.bed)) + slDur(x) * 30 })), wk = mids.filter(x => !x.we), we = mids.filter(x => x.we);
+  if (wk.length >= 3 && we.length >= 2) { const d = avgOf(we.map(x => x.m)) - avgOf(wk.map(x => x.m)); if (d >= 60) I.push({ lvl: 'info', title: 'Cuối tuần ngủ lệch nhịp', body: `Giữa giấc ngủ cuối tuần muộn hơn ngày thường ${Math.round(d)} phút ("lệch múi giờ xã hội"). Cố giữ giờ dậy chênh không quá 1 giờ.` }); }
+  return I;
+}
+function sleepLinks() {
+  const out = [], byD = {}; S.sleep.forEach(x => byD[x.d] = x); const goal = slGoal(), A = avgOf;
+  const pr = S.sessions.filter(s => s.feel && byD[dk(s.date)]).map(s => ({ f: s.feel, h: slDur(byD[dk(s.date)]) })), lo = pr.filter(p => p.h < goal - 1), hi = pr.filter(p => p.h >= goal - 0.5);
+  out.push(lo.length >= 3 && hi.length >= 3 ? { lvl: A(hi.map(p => p.f)) > A(lo.map(p => p.f)) + 0.3 ? 'good' : 'info', title: 'Giấc ngủ và buổi tập', body: `Sau đêm ngủ đủ, cảm giác buổi tập TB ${round(A(hi.map(p => p.f)), 1)}/4 (${hi.length} buổi); sau đêm thiếu ngủ ${round(A(lo.map(p => p.f)), 1)}/4 (${lo.length} buổi).` } : { lvl: 'info', title: 'Giấc ngủ và buổi tập', body: `Cần ít nhất 3 buổi tập (có chọn cảm giác) sau đêm ngủ đủ và 3 buổi sau đêm thiếu ngủ để so sánh. Hiện ${hi.length} và ${lo.length}.` });
+  const gaps = [], caf = [];
+  S.sleep.forEach(x => { const prev = dk(new Date(x.d + 'T12:00').getTime() - DAY), fs = (S.food[prev] || []).filter(f => f.t && hm(f.t) >= 15 * 60), ds = new Date(prev + 'T00:00').getTime();
+    if (fs.length) { const g = (x.bed - (ds + Math.max(...fs.map(f => hm(f.t))) * 60000)) / 36e5; if (g >= -0.5 && g <= 10) gaps.push({ g: Math.max(0, g), q: x.q, h: slDur(x) }); }
+    if ((S.food[prev] || []).some(f => f.t && hm(f.t) >= 15 * 60 && /cà phê|bạc xỉu|trà sữa|tăng lực|matcha|latte|cappuccino|americano/i.test(f.n))) caf.push(x); });
+  if (gaps.length >= 3) { const near = gaps.filter(x => x.g < 2), far = gaps.filter(x => x.g >= 3), q = a => a.filter(x => x.q); out.push({ lvl: near.length / gaps.length >= .4 ? 'warn' : 'good', title: 'Bữa cuối so với giờ ngủ', body: `Khoảng cách từ bữa cuối đến giờ đi ngủ trung bình ${round(A(gaps.map(x => x.g)), 1)} giờ; ${near.length}/${gaps.length} đêm ăn trong vòng 2 giờ trước khi ngủ.${near.length >= 3 && far.length >= 3 && q(near).length >= 3 && q(far).length >= 3 ? ` Chất lượng ngủ khi ăn sát giờ ngủ: ${round(A(q(near).map(x => x.q)), 1)}/4, khi ăn cách ≥3 giờ: ${round(A(q(far).map(x => x.q)), 1)}/4.` : ''} Nên ăn xong trước giờ ngủ ít nhất 2–3 giờ.` }); }
+  else out.push({ lvl: 'info', title: 'Bữa cuối so với giờ ngủ', body: `Cần ghi giờ ăn tối và giờ ngủ trong ít nhất 3 đêm (hiện ${gaps.length}).` });
+  const nocaf = S.sleep.filter(x => !caf.includes(x));
+  if (caf.length >= 3 && nocaf.length >= 3) out.push({ lvl: A(caf.map(slDur)) < A(nocaf.map(slDur)) - 0.3 ? 'warn' : 'info', title: 'Cà phê, trà sữa sau 15h', body: `Đêm sau ngày uống cà phê hoặc trà sữa sau 15h: ngủ TB ${durStr(A(caf.map(slDur)))} (${caf.length} đêm); đêm khác ${durStr(A(nocaf.map(slDur)))} (${nocaf.length} đêm). Caffeine tồn tại trong cơ thể 6–8 giờ.` });
+  const lw = [], ot = []; S.sleep.forEach(x => { const prev = dk(new Date(x.d + 'T12:00').getTime() - DAY), late = S.sessions.some(s => dk(s.date) === prev && slMin(s.date + s.dur * 1000) >= 20 * 60 && slMin(s.date + s.dur * 1000) < 24 * 60); (late ? lw : ot).push(x); });
+  const qq = a => a.filter(x => x.q); if (lw.length >= 3 && ot.length >= 3 && qq(lw).length >= 3 && qq(ot).length >= 3) out.push({ lvl: A(qq(lw).map(x => x.q)) < A(qq(ot).map(x => x.q)) - 0.3 ? 'warn' : 'info', title: 'Tập muộn (kết thúc sau 20h)', body: `Chất lượng ngủ sau buổi tập muộn ${round(A(qq(lw).map(x => x.q)), 1)}/4 (${lw.length} đêm); đêm khác ${round(A(qq(ot).map(x => x.q)), 1)}/4 (${ot.length} đêm).` });
+  return out;
+}
+function sleepCard() {
+  if (S.sleepNow) return `<div class="banner row"><div class="sp"><b>🌙 Đang ngủ từ ${tmStr(S.sleepNow.bed)}</b><div class="sub">Sáng dậy bấm nút để tính giấc ngủ.</div></div><button class="btn pri sm" data-a="sleepWake">☀️ Thức dậy</button></div>`;
+  const e = S.sleep.find(x => x.d === dk());
+  return `<div class="card row"><div class="sp"><b>😴 Giấc ngủ</b><div class="sub">${e ? `${durStr(slDur(e))} (${tmStr(e.bed)} → ${tmStr(e.wake)})${e.q ? ' · ' + QI[e.q - 1] : ''}` : 'Chưa ghi đêm qua'}</div></div>${e ? '<a class="btn sm" href="#/sleep">Chi tiết</a>' : '<a class="btn sm" href="#/sleep">Ghi đêm qua</a>'}<button class="btn pri sm" data-a="sleepStart">🌙 Đi ngủ</button></div>`;
+}
+function vSleep() {
+  const L = [...S.sleep].sort((a, b) => b.wake - a.wake), last = L[0], goal = slGoal(), st = sleepStats(14), hr = new Date().getHours();
+  const defBed = last ? tmStr(last.bed) : S.profile.bedTarget || '23:00', defWake = hr < 12 ? nowT() : last ? tmStr(last.wake) : '06:30';
+  const top = S.sleepNow ? `<div class="banner"><b>🌙 Đang ngủ từ ${tmStr(S.sleepNow.bed)}</b><div class="row mt"><button class="btn pri" data-a="sleepWake">☀️ Thức dậy</button><button class="btn" data-a="sleepCancel">Huỷ</button></div></div>` : `<button class="btn pri block" data-a="sleepStart">🌙 Đi ngủ bây giờ</button>`;
+  const kp = st.n ? `<div class="grid2"><div class="stat"><b>${durStr(st.avg)}</b><span>Ngủ TB/đêm (mục tiêu ${durStr(goal)})</span></div><div class="stat"><b>${hmStr(st.bed)}</b><span>Giờ đi ngủ TB</span></div><div class="stat"><b>${hmStr(st.wake)}</b><span>Giờ dậy TB</span></div><div class="stat"><b>±${Math.round(st.sdBed)}′</b><span>Độ lệch giờ ngủ</span></div></div>` : '<div class="empty">Chưa có dữ liệu. Ghi đêm đầu tiên ở khung bên dưới.</div>';
+  const days = Array.from({ length: 14 }, (_, i) => Date.now() - (13 - i) * DAY), bars = days.map(t => { const e = S.sleep.find(x => x.d === dk(t)); return { label: fmtD(t), v: e ? round(slDur(e), 1) : 0, cur: !!e && slDur(e) >= goal - 0.25 }; });
+  const bedPts = st.L.map(x => ({ x: fmtD(x.wake), y: round(shiftBed(slMin(x.bed)) / 60 + 18, 2) }));
+  const ins = sleepInsights(14).map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '💡' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('');
+  const links = st.n >= 3 ? sleepLinks().map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '🔎' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('') : '';
+  const hist = L.slice(0, 14).map(x => `<div class="item"><div class="sp"><b>${fmtD(x.wake)} · ${durStr(slDur(x))}</b> ${x.q ? QI[x.q - 1] : ''}<div class="sub">${tmStr(x.bed)} → ${tmStr(x.wake)}</div></div><button class="x" data-a="sleepDel" data-id="${x.id}" aria-label="Xoá">✕</button></div>`).join('');
+  return `${head('Giấc ngủ', '#/')}${top}
+  <h2>Tổng quan 14 ngày</h2>${kp}
+  ${st.n ? `<h2>Thời lượng ngủ (giờ)</h2><div class="card">${barChart(bars, 'g')}<div class="sub">Cột nổi bật là đêm đạt mục tiêu ${durStr(goal)}.</div></div>` : ''}
+  ${bedPts.length >= 2 ? `<h2>Xu hướng giờ đi ngủ</h2><div class="card">${lineChart(bedPts)}<div class="sub">Số liệu là giờ trong ngày, trên 24 nghĩa là sau nửa đêm (ví dụ 24,5 là 00:30).</div></div>` : ''}
+  <h2>Nhận định</h2>${ins}${links ? `<h2>Mối liên hệ với tập và ăn</h2>${links}` : ''}
+  <h2>Ghi giấc ngủ</h2><div class="card"><label>Ngày thức dậy</label><input id="sl-date" type="date" value="${dk()}" max="${dk()}">
+  <div class="grid2"><div><label>Đi ngủ lúc</label><input id="sl-bed" type="time" value="${defBed}"></div><div><label>Thức dậy lúc</label><input id="sl-wake" type="time" value="${defWake}"></div></div>
+  <label>Chất lượng giấc ngủ</label><select id="sl-q"><option value="0">Chưa đánh giá</option>${QT.map((t, i) => `<option value="${i + 1}" ${i === 2 ? 'selected' : ''}>${QI[i]} ${t}</option>`).join('')}</select><button class="btn pri block mt" data-a="sleepAdd">Lưu giấc ngủ</button><div class="sub mt">Ghi lại cùng một ngày sẽ thay bản cũ.</div></div>
+  <h2>Lịch sử</h2><div class="card">${hist || '<div class="empty">Chưa có đêm nào.</div>'}</div>
+  <h2>Mục tiêu</h2><div class="card"><div class="grid2"><div><label>Mục tiêu ngủ (giờ/đêm)</label><input data-in="sl" data-f="sleepGoal" inputmode="decimal" value="${goal}"></div><div><label>Giờ đi ngủ mục tiêu</label><input data-in="sl" data-f="bedTarget" type="time" value="${esc(S.profile.bedTarget || '23:00')}"></div></div><button class="btn block mt" data-a="sleepIcs">📅 Thêm nhắc chuẩn bị đi ngủ vào lịch (30 phút trước)</button></div>
+  <div class="sub mt">Người trưởng thành thường cần khoảng 7–9 giờ. Nếu bạn ngáy to, ngưng thở khi ngủ, hoặc buồn ngủ nhiều ban ngày dù ngủ đủ, hãy đi khám. Thông tin chỉ mang tính tham khảo.</div>`;
+}
+
 /* ---------- Hồ sơ sức khoẻ ---------- */
 const mkOf = k => MARKERS.find(m => m.k === k);
 const hStatus = (m, v) => m.lo != null && v < m.lo ? 'L' : m.hi != null && v > m.hi ? 'H' : m.opt != null && v > m.opt ? 'N' : 'ok';
@@ -824,10 +905,14 @@ function reportData(ws) {
   const bw = S.body.filter(b => b.weight && inW(b.date)).sort((a, b) => a.date - b.date), pbw = S.body.filter(b => b.weight && inW(b.date, pws, ws));
   D.bw = bw; D.wavg = bw.length ? avgOf(bw.map(b => b.weight)) : 0; D.pwavg = pbw.length ? avgOf(pbw.map(b => b.weight)) : 0;
   const wa = S.body.filter(b => b.waist && b.date < we).sort((a, b) => a.date - b.date); D.waist = wa.length ? wa[wa.length - 1] : null; D.pwaist = wa.filter(b => b.date < ws).pop() || null;
+  const sl = S.sleep.filter(x => inW(x.wake)), psl = S.sleep.filter(x => inW(x.wake, pws, ws));
+  D.slN = sl.length; D.slAvg = sl.length ? avgOf(sl.map(slDur)) : 0; D.pSlAvg = psl.length ? avgOf(psl.map(slDur)) : 0;
+  D.slBed = sl.length ? unshiftBed(avgOf(sl.map(x => shiftBed(slMin(x.bed))))) : 0; D.slWake = sl.length ? unshiftWake(avgOf(sl.map(x => shiftWake(slMin(x.wake))))) : 0; D.slSd = sl.length >= 2 ? sdOf(sl.map(x => shiftBed(slMin(x.bed)))) : 0;
   // điểm tuần
   const comp = [{ n: 'Tập luyện', w: 40, v: Math.min(1, ss.length / P.weeklyGoal) }];
   if (D.kHit !== null && D.valid >= 3) comp.push({ n: 'Calo đúng mục tiêu', w: 25, v: D.kHit }, { n: 'Đủ đạm', w: 20, v: D.pHit });
   if (D.wDays >= 3) comp.push({ n: 'Uống đủ nước', w: 15, v: Math.min(1, D.aw / T.water) });
+  if (D.slN >= 3) comp.push({ n: 'Ngủ đủ giờ', w: 10, v: Math.min(1, D.slAvg / slGoal()) });
   D.comp = comp; D.score = comp.length >= 2 ? Math.round(sum(comp, c => c.w * c.v) / sum(comp, c => c.w) * 100) : null;
   // nổi bật, cần cải thiện, ưu tiên tuần tới
   const good = [], bad = [], next = [];
@@ -836,6 +921,7 @@ function reportData(ws) {
   if (D.kHit !== null && D.kHit >= .7) good.push(`Calo sát mục tiêu ở ${Math.round(D.kHit * 100)}% số ngày ghi đủ.`);
   if (D.pHit !== null && D.pHit >= .7) good.push(`Đủ đạm ở ${Math.round(D.pHit * 100)}% số ngày.`);
   if (D.pvol > 0 && D.vol > D.pvol * 1.05) good.push(`Khối lượng tạ tăng ${Math.round((D.vol / D.pvol - 1) * 100)}% so với tuần trước.`);
+  if (D.slN >= 3) { if (D.slAvg >= slGoal() - 0.25) good.push(`Ngủ trung bình ${durStr(D.slAvg)}/đêm, đạt mục tiêu ${durStr(slGoal())}.`); else if (D.slAvg < slGoal() - 1) { bad.push(`Ngủ trung bình chỉ ${durStr(D.slAvg)}/đêm, thiếu ${durStr(slGoal() - D.slAvg)} so với mục tiêu.`); next.push(`Đi ngủ sớm hơn khoảng ${Math.round((slGoal() - D.slAvg) * 60)} phút mỗi đêm (đặt nhắc chuẩn bị đi ngủ trong mục Giấc ngủ).`); } }
   if (D.runPace && D.pRunPace && D.runPace < D.pRunPace * 0.97) good.push(`Pace chạy nhanh hơn tuần trước ${Math.round((D.pRunPace - D.runPace) * 60)} giây/km (${fmtPace(D.runPace)}/km).`);
   if (D.pkm > 0 && D.km > D.pkm * 1.3) bad.push(`Quãng đường cardio tăng ${Math.round((D.km / D.pkm - 1) * 100)}% so với tuần trước. Nên giữ mức tăng khoảng 10% để tránh chấn thương.`);
   if (ss.length < P.weeklyGoal) { bad.push(`Mới ${ss.length}/${P.weeklyGoal} buổi tạ.`); const nx = nextRoutine(); next.push(`Tập đủ ${P.weeklyGoal} buổi${nx ? `, bắt đầu bằng buổi "${nx.name}"` : ''}. Đặt giờ cố định trong phần Nhắc lịch tập.`); }
@@ -860,6 +946,7 @@ function reportText(D) {
   L.push(`Tập: ${D.ss.length}/${D.P.weeklyGoal} buổi, ${D.sets} set, tổng tạ ${round(D.vol / 1000, 1)} tấn${D.pvol ? ' (' + pctCh(D.vol, D.pvol) + ' so với tuần trước)' : ''}${D.prs.length ? ', ' + D.prs.length + ' kỷ lục' : ''}`);
   if (D.cn) L.push(`Cardio: ${D.cn} buổi, ${round(D.km, 1)} km, ${Math.round(D.cmin)} phút${D.steps ? ', ~' + D.steps.toLocaleString('vi-VN') + ' bước' : ''}${D.runPace ? ', pace chạy ' + fmtPace(D.runPace) + '/km' : ''}`);
   if (D.valid) L.push(`Ăn uống: trung bình ${Math.round(D.ak)} kcal (mục tiêu ${D.T.kcal}), đạm ${Math.round(D.ap)}g (mục tiêu ${D.T.protein}g), ghi ${D.logged}/7 ngày`);
+  if (D.slN) L.push(`Giấc ngủ: ${durStr(D.slAvg)}/đêm (mục tiêu ${durStr(slGoal())}), đi ngủ TB ${hmStr(D.slBed)}, ${D.slN}/7 đêm có ghi`);
   if (D.bw.length) L.push(`Cân nặng: trung bình ${round(D.wavg, 1)} kg${D.pwavg ? ' (' + (D.wavg - D.pwavg >= 0 ? '+' : '') + round(D.wavg - D.pwavg, 1) + ' kg so với tuần trước)' : ''}`);
   L.push('Ưu tiên tuần tới:'); D.next.forEach((n, i) => L.push(`${i + 1}. ${n}`));
   return L.join('\n');
@@ -883,6 +970,7 @@ function vReport(key) {
   fl.forEach(x => hl.push(`${x.m.n} ${round(x.l.v, 2)} ${x.m.u} (${stInfo[x.st][0].toLowerCase()})`)); if (fattyLiver()) hl.push('Gan nhiễm mỡ độ I (siêu âm)');
   const health = S.health.records.length || S.health.imaging.length ? `${hl.length ? `<div>${hl.map(h => `<span class="chip warn">${esc(h)}</span>`).join(' ')}</div>` : '<span class="chip good">Chỉ số trong giới hạn</span>'}
     ${uricHigh() ? `<div class="sub mt">Acid uric cao: tuần này ${D.badFoods.length ? D.badFoods.length + ' lần ghi món/đồ uống cần hạn chế' : 'không ghi món cần hạn chế'}; nước ${D.wDays ? 'TB ' + Math.round(D.aw) + ' ml/ngày' : 'chưa ghi'} (mục tiêu 2000–2500 ml).</div>` : ''}${fattyLiver() ? `<div class="sub">Gan nhiễm mỡ: cân nặng tuần này ${D.bw.length ? 'TB ' + round(D.wavg, 1) + ' kg' : 'chưa ghi'}. Mục tiêu giảm 5–10% cân nặng.</div>` : ''}<a class="btn sm mt" href="#/health">Xem hồ sơ sức khoẻ</a>` : '<div class="sub">Chưa có hồ sơ sức khoẻ. <a href="#/health" style="text-decoration:underline">Thêm tại đây</a>.</div>';
+  const sleepB = D.slN ? `<div class="grid2">${stat(durStr(D.slAvg), 'Ngủ TB (mục tiêu ' + durStr(slGoal()) + ')')}${stat(D.slN + '/7', 'Đêm có ghi')}${stat(hmStr(D.slBed), 'Giờ đi ngủ TB')}${stat(hmStr(D.slWake), 'Giờ dậy TB')}</div><div class="sub mt">${D.pSlAvg ? 'Tuần trước ' + durStr(D.pSlAvg) + ' (' + (D.slAvg >= D.pSlAvg ? '▲ ' : '▼ ') + durStr(Math.abs(D.slAvg - D.pSlAvg)) + '). ' : ''}Độ lệch giờ đi ngủ ±${Math.round(D.slSd)} phút.</div><a class="btn sm mt" href="#/sleep">Xem phân tích giấc ngủ</a>` : '<div class="empty">Chưa ghi giấc ngủ tuần này. <a href="#/sleep" style="text-decoration:underline">Ghi ngay</a>.</div>';
   const insl = (arr, lvl, ic) => arr.map(t => `<div class="ins ${lvl}"><div class="sub">${ic} ${esc(t)}</div></div>`).join('');
   return `${head('Báo cáo tuần', '#/progress')}${nav}
   <div class="card"><div class="sub">Điểm tuần</div>${score}</div>
@@ -891,6 +979,7 @@ function vReport(key) {
   <h2>Tập luyện</h2><div class="card">${train}</div>
   <h2>Ăn uống</h2><div class="card">${food}</div>
   <h2>Cơ thể</h2><div class="card">${body}</div>
+  <h2>Giấc ngủ</h2><div class="card">${sleepB}</div>
   <h2>Sức khoẻ</h2><div class="card">${health}</div>
   <h2>Ưu tiên cho tuần tới</h2>${D.next.map((n, i) => `<div class="ins"><b>${i + 1}.</b> <span class="sub">${esc(n)}</span></div>`).join('')}
   <div class="grid2 mt noprint"><button class="btn" data-a="repCopy">📋 Sao chép tóm tắt</button><button class="btn" data-a="repShare">📤 Chia sẻ</button><button class="btn" data-a="repPrint">🖨️ In / lưu PDF</button><button class="btn" data-a="repIcs">📅 Nhắc xem báo cáo</button></div>
@@ -952,7 +1041,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1116,6 +1205,20 @@ const A = {
     const ev = ['BEGIN:VEVENT', 'UID:fittrack-report@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT15M', 'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:Xem báo cáo tuần FitTrack 📊', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Báo cáo tuần đã sẵn sàng', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//FitTrack VN//VI\r\n' + ev + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-bao-cao-tuan.ics'; a.click();
   },
+  sleepStart() { S.sleepNow = { bed: Date.now() }; save(); toast('Chúc bạn ngủ ngon 🌙'); rerender(); },
+  sleepCancel() { S.sleepNow = null; save(); rerender(); },
+  sleepWake() {
+    const b = S.sleepNow ? tmStr(S.sleepNow.bed) : S.profile.bedTarget || '23:00';
+    modal(`<div class="row"><h3 class="sp">Chào buổi sáng ☀️</h3><button class="btn sm" data-a="closeModal">Đóng</button></div><div class="grid2"><div><label>Đi ngủ lúc</label><input id="sw-bed" type="time" value="${b}"></div><div><label>Thức dậy lúc</label><input id="sw-wake" type="time" value="${nowT()}"></div></div><label>Chất lượng giấc ngủ</label><select id="sw-q"><option value="0">Chưa đánh giá</option>${QT.map((t, i) => `<option value="${i + 1}" ${i === 2 ? 'selected' : ''}>${QI[i]} ${t}</option>`).join('')}</select><button class="btn pri block mt" data-a="sleepFinish">Lưu giấc ngủ</button>`);
+  },
+  sleepFinish() { const e = mkSleep(dk(), $('#sw-bed').value, $('#sw-wake').value, +$('#sw-q').value); if (!e) return toast('Giờ không hợp lệ (ngủ từ 1 đến 16 giờ)'); putSleep(e); S.sleepNow = null; save(); closeModal(); toast('Đã lưu: ' + durStr(slDur(e))); rerender(); },
+  sleepAdd() { const e = mkSleep($('#sl-date').value || dk(), $('#sl-bed').value, $('#sl-wake').value, +$('#sl-q').value); if (!e) return toast('Giờ không hợp lệ (ngủ từ 1 đến 16 giờ)'); putSleep(e); save(); toast('Đã lưu: ' + durStr(slDur(e))); rerender(); },
+  sleepDel(el) { S.sleep = S.sleep.filter(x => x.id !== el.dataset.id); save(); rerender(); },
+  sleepIcs() {
+    const [h, m] = (S.profile.bedTarget || '23:00').split(':').map(Number), t = new Date(); t.setHours(h, m - 30, 0, 0); const ds = t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0') + 'T' + String(t.getHours()).padStart(2, '0') + String(t.getMinutes()).padStart(2, '0') + '00';
+    const ev = ['BEGIN:VEVENT', 'UID:fittrack-sleep@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT15M', 'RRULE:FREQ=DAILY', 'SUMMARY:Chuẩn bị đi ngủ 🌙', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Tắt màn hình, chuẩn bị đi ngủ', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//FitTrack VN//VI\r\n' + ev + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-nhac-ngu.ics'; a.click();
+  },
   wipe() { if (confirm('Xoá TOÀN BỘ dữ liệu? Không thể hoàn tác.' + (SY.token ? ' Dữ liệu đồng bộ trên GitHub cũng sẽ bị xoá.' : '')) && confirm('Chắc chắn chứ?')) { S = defaults(); save(); applyTheme(); stopRest(); try { idbDo('readwrite', s => s.clear()); } catch (e) {} rerender(); } },
 };
 document.addEventListener('click', e => {
@@ -1150,6 +1253,7 @@ function onInput(e, committed) {
       IMP = r.flat().map(a => ({ ...a, bad: !a.start || a.km < 0.05 || a.min <= 0, dup: !!a.start && S.cardio.some(c => Math.abs(c.date - a.start) < 120000) })); IMP.forEach(a => a.on = !a.bad && !a.dup); impModal();
     });
   }
+  else if (committed && k === 'sl') { if (el.dataset.f === 'sleepGoal') S.profile.sleepGoal = Math.min(12, Math.max(4, num(el.value) || 7.5)); else S.profile.bedTarget = el.value || '23:00'; save(); }
   else if (committed && k === 'hMarker') { window.__hm = el.value; rerender(); }
   else if (committed && k === 'hRecheck') { S.health.recheck = el.value; save(); }
   else if (committed && k === 'hdoc') {
