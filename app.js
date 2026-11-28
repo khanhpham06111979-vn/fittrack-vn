@@ -127,7 +127,7 @@ const head = (t, back) => `<div class="head">${back ? `<a class="back" href="${b
 const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋️', 'Tập'], ['#/food', 'food', '🍚', 'Ăn uống'], ['#/progress', 'progress', '📈', 'Tiến độ'], ['#/profile', 'profile', '👤', 'Hồ sơ']];
 function drawNav(route) {
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -453,12 +453,13 @@ function openFood(name) {
   const f = foodPool().find(x => x.n === name); if (!f) return; foodSel = f;
   modal(`<h3>${esc(f.n)}</h3><div class="sub">${f.g ? `${round(f.k / f.g * 100)} kcal · ${round(f.p / f.g * 100, 1)}g đạm mỗi 100${f.ml ? 'ml' : 'g'} (1 khẩu phần ≈ ${f.g}${f.ml ? 'ml' : 'g'})` : `${f.k} kcal · ${f.p}g đạm mỗi khẩu phần`}</div>
   ${f.w ? '<div class="sub">Gần như không calo, được cộng vào mục nước uống.</div>' : ''}${f.ua && uricHigh() ? '<div class="hint">🌿 Hợp lý khi acid uric cao: ít purin, ít đường fructose, nhiều rau và nước. Đừng thêm đường hay mật ong. Nước ép chỉ hỗ trợ, không thay thế điều trị; nước lọc vẫn là lựa chọn số một.</div>' : ''}${f.fru && uricHigh() ? '<div class="hint">⚠️ Nhiều đường fructose từ trái cây ngọt hoặc đường thêm: fructose có thể làm tăng acid uric. Nên uống ly nhỏ (khoảng 200 ml) và không thường xuyên.</div>' : ''}${(f.pur || f.alc) && uricHigh() ? '<div class="hint">⚠️ Acid uric của bạn đang cao: nên hạn chế món/đồ uống này (nhiều purin hoặc đường fructose, hoặc cồn).</div>' : ''}${f.alc ? '<div class="hint">Cồn cộng calo "rỗng" và làm chậm phục hồi cơ, nên hạn chế khi đang giảm mỡ hoặc tăng cơ.</div>' : ''}<div class="grid2"><div><label>${f.ml ? 'Số ly/lon/chai' : 'Số khẩu phần'}</label><input id="fm-q" inputmode="decimal" data-in="fm" data-f="q" value="1"></div>${f.g ? `<div><label>${f.ml ? 'Hoặc nhập ml' : 'Hoặc nhập gam'}</label><input id="fm-g" inputmode="decimal" data-in="fm" data-f="g" value="${f.g}"></div>` : ''}</div>
-  <div class="row mt"><label style="margin:0">Giờ ăn</label><input id="fm-t" type="time" value="${nowT()}" style="width:auto;flex:1"></div><div class="stat mt" id="fm-pre"></div><button class="btn pri block mt" data-a="foodAdd">Thêm vào ${dayLabel(foodDay).toLowerCase()}</button><button class="btn ghost block" data-a="closeModal">Đóng</button>`);
+  <div class="row mt"><label style="margin:0">Giờ ăn</label><input id="fm-t" type="time" data-in="fm" data-f="t" value="${nowT()}" style="width:auto;flex:1"></div><div class="hint" id="fm-sub" hidden></div><div class="stat mt" id="fm-pre"></div><button class="btn pri block mt" data-a="foodAdd">Thêm vào ${dayLabel(foodDay).toLowerCase()}</button><button class="btn ghost block" data-a="closeModal">Đóng</button>`);
   fmUpdate('q');
 }
 function fmUpdate(src) {
   const f = foodSel, q = $('#fm-q'), g = $('#fm-g'); if (!f) return;
   if (g && src === 'q') g.value = round(num(q.value) * f.g); else if (g && src === 'g') q.value = round(num(g.value) / f.g, 2);
+  const sb = $('#fm-sub'); if (sb) { const mm = num(q.value), tt = $('#fm-t') ? hm($('#fm-t').value || '0:0') : 0, ps = []; if (f.caf) ps.push(`☕ ≈ ${Math.round(f.caf * mm)} mg caffeine${tt >= 14 * 60 ? '. Caffeine sau 14h có thể làm khó ngủ, nhất là nếu bạn đi ngủ trước 23h.' : '.'}`); if (f.eth) ps.push(`🍺 ≈ ${round(f.eth * mm / 10, 1)} đơn vị cồn (1 đơn vị = 10 g cồn nguyên chất).`); sb.hidden = !ps.length; sb.innerHTML = ps.map(esc).join('<br>'); }
   const m = num(q.value); $('#fm-pre').innerHTML = f.w ? `<b>${round(f.g * m)} ml nước</b>` : `<b>${Math.round(f.k * m)} kcal</b><span> · ${round(f.p * m, 1)}g đạm</span>`;
 }
 function foodButtons() {
@@ -471,11 +472,12 @@ function vFood() {
   const t = targets(), tot = foodTotal(foodDay), items = foodOf(foodDay), wt = S.water[foodDay] || 0, isToday = foodDay === dk();
   const shown = foodButtons();
   return `${head('Ăn uống')}<div class="row"><button class="btn sm" data-a="dayPrev">‹</button><b class="sp" style="text-align:center">${dayLabel(foodDay)}</b><button class="btn sm" data-a="dayNext" ${isToday ? 'disabled style="opacity:.4"' : ''}>›</button></div>
+  <a class="btn block" href="#/subs">☕🍺 Caffeine và rượu bia</a>
   <div class="card"><div class="row"><b style="font-size:24px">${Math.round(tot.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><span class="sub">còn ${Math.max(0, Math.round(t.kcal - tot.k))}</span></div>
   <div class="bar"><i class="${tot.k > t.kcal * 1.1 ? 'over' : ''}" style="width:${Math.min(100, tot.k / t.kcal * 100)}%"></i></div>
   <div class="row"><b>${Math.round(tot.p)}g</b><span class="sub">/ ${t.protein}g đạm</span></div><div class="bar"><i style="width:${Math.min(100, tot.p / t.protein * 100)}%"></i></div>
   <div class="row"><b>${wt} ml</b><span class="sub">/ ${t.water * 1} ml nước</span><span class="sp"></span><button class="btn sm" data-a="water" data-v="250">+250</button><button class="btn sm" data-a="water" data-v="-250">−</button></div><div class="bar"><i style="width:${Math.min(100, wt / t.water * 100)}%"></i></div>${(() => { const wl = [...(S.waterLog[foodDay] || [])].sort((a, b) => a.t.localeCompare(b.t)), rest = wt - wl.reduce((u, w) => u + w.ml, 0); return wl.length || rest > 0 ? `<div class="mt">${wl.map(w => `<div class="row" style="padding:3px 0"><input type="time" class="tin" data-in="wtime" data-id="${w.id}" value="${w.t}"><b>${w.ml} ml</b><span class="sp"></span><button class="x" data-a="waterDel" data-id="${w.id}" aria-label="Xoá">✕</button></div>`).join('')}${rest > 0 ? `<div class="sub">Ngoài ra ${rest} ml chưa ghi giờ</div>` : ''}</div>` : ''; })()}</div>
-  <h2>Đã ăn</h2><div class="card">${items.map((f, i) => ({ f, i })).sort((a, b) => (a.f.t || '99').localeCompare(b.f.t || '99')).map(({ f, i }) => `<div class="item"><div class="sp"><b>${esc(f.n)}</b><div class="sub">${Math.round(f.k * f.q)} kcal · ${round(f.p * f.q, 1)}g đạm</div><input type="time" class="tin" data-in="ftime" data-i="${i}" value="${f.t || ''}" aria-label="Giờ ăn"></div><button class="btn sm" data-a="qty" data-i="${i}" data-v="-0.5">−</button><b>${f.gr ? f.gr + (f.ml ? ' ml' : ' g') : round(f.q, 2)}</b><button class="btn sm" data-a="qty" data-i="${i}" data-v="0.5">+</button><button class="x" data-a="delFood" data-i="${i}">✕</button></div>`).join('') || '<div class="empty">Chưa ghi món nào.</div>'}</div>
+  <h2>Đã ăn</h2><div class="card">${items.map((f, i) => ({ f, i })).sort((a, b) => (a.f.t || '99').localeCompare(b.f.t || '99')).map(({ f, i }) => `<div class="item"><div class="sp"><b>${esc(f.n)}</b><div class="sub">${Math.round(f.k * f.q)} kcal · ${round(f.p * f.q, 1)}g đạm${cafOf(f) ? ' · ☕ ' + Math.round(cafOf(f)) + ' mg' : ''}${ethOf(f) ? ' · 🍺 ' + round(ethOf(f) / 10, 1) + ' đv' : ''}</div><input type="time" class="tin" data-in="ftime" data-i="${i}" value="${f.t || ''}" aria-label="Giờ ăn"></div><button class="btn sm" data-a="qty" data-i="${i}" data-v="-0.5">−</button><b>${f.gr ? f.gr + (f.ml ? ' ml' : ' g') : round(f.q, 2)}</b><button class="btn sm" data-a="qty" data-i="${i}" data-v="0.5">+</button><button class="x" data-a="delFood" data-i="${i}">✕</button></div>`).join('') || '<div class="empty">Chưa ghi món nào.</div>'}</div>
   <h2>Thêm món</h2><div class="card"><div class="tabs">${[['', 'Gợi ý'], ['snack', '🍞 Ăn sáng, ăn vặt'], ['drink', '🥤 Đồ uống'], ['mix', '🥒 Nước ép mix'], ['alc', '🍺 Rượu bia'], ['all', 'Tất cả']].map(c => `<button class="btn sm ${foodCat === c[0] ? 'on' : ''}" data-a="cat" data-c="${c[0]}">${c[1]}</button>`).join('')}</div><input id="fq" data-in="fq" placeholder="Tìm: cơm, phở, ức gà..." value="${esc(foodQ)}"><div id="flist" class="mt">${shown}</div>
   <label>Món riêng</label><input id="f-n" placeholder="Tên món"><div class="grid3"><div><label>kcal</label><input id="f-k" inputmode="decimal"></div><div><label>Đạm (g)</label><input id="f-p" inputmode="decimal"></div><div><label>Gam/phần</label><input id="f-g" inputmode="decimal" placeholder="tuỳ chọn"></div></div><button class="btn block mt" data-a="addCustomFood">Thêm món này</button></div>
   ${S.customFoods.length ? `<h2>Món của tôi</h2><div class="card">${S.customFoods.map((f, i) => `<div class="item"><div class="sp"><b>${esc(f.n)}</b><div class="sub">${f.k} kcal · ${f.p}g đạm</div></div><button class="x" data-a="delCustomFood" data-i="${i}">✕</button></div>`).join('')}</div>` : ''}<div class="sub">Số liệu calo/đạm là ước tính theo khẩu phần phổ biến. Điều chỉnh theo thực tế của bạn.</div>`;
@@ -492,7 +494,7 @@ function vProgress() {
     lift = `<select data-in="progEx">${used.map(id => `<option value="${id}" ${id === progEx ? 'selected' : ''}>${esc(exOf(id).name)}</option>`).join('')}</select><div class="sub mt">${ex.type === 'time' ? 'Thời gian tốt nhất mỗi buổi (giây)' : 'Sức mạnh ước tính (1RM) mỗi buổi, kg'}</div>${lineChart(pts)}`;
   } else lift = '<div class="empty">Hoàn thành vài buổi tập để xem tiến bộ từng bài.</div>';
   return `${head('Tiến độ')}<div class="grid3"><div class="stat"><b>${t}</b><span>Buổi tạ</span></div><div class="stat"><b>${round(tv / 1000, 1)}t</b><span>Tổng tạ</span></div><div class="stat"><b>${round(km, 1)}</b><span>Km đã chạy</span></div></div>
-  <div class="grid2 mt"><a class="btn" href="#/body">⚖️ Cân nặng & số đo</a><a class="btn" href="#/cardio">🏃 Cardio</a></div><div class="grid2 mt"><a class="btn" href="#/report">📊 Báo cáo tuần</a><a class="btn" href="#/health">🩺 Sức khoẻ</a></div><a class="btn block mt" href="#/sleep">😴 Giấc ngủ</a>
+  <div class="grid2 mt"><a class="btn" href="#/body">⚖️ Cân nặng & số đo</a><a class="btn" href="#/cardio">🏃 Cardio</a></div><div class="grid2 mt"><a class="btn" href="#/report">📊 Báo cáo tuần</a><a class="btn" href="#/health">🩺 Sức khoẻ</a></div><div class="grid2 mt"><a class="btn" href="#/sleep">😴 Giấc ngủ</a><a class="btn" href="#/subs">☕🍺 Caffeine, rượu bia</a></div>
   ${vInsights()}
   <h2>Số buổi tạ mỗi tuần</h2><div class="card">${barChart(cnt)}</div><h2>Khối lượng tạ mỗi tuần (tấn)</h2><div class="card">${barChart(vol)}</div><h2>Tiến bộ theo bài</h2><div class="card">${lift}</div>${vTiming()}`;
 }
@@ -707,6 +709,56 @@ function vInsights() {
   return `<h2>Chỉ số chính</h2>${kp}${unlock}<h2>Nhận định của chuyên gia</h2>${cards || '<div class="empty">Chưa có nhận định.</div>'}<div class="sub" style="margin:6px 4px">Nhận định dựa trên quy tắc phổ biến trong huấn luyện và dinh dưỡng thể thao, mang tính tham khảo, không thay thế tư vấn y tế hay huấn luyện viên.</div>${charts.join('')}`;
 }
 
+/* ---------- Caffeine và rượu bia ---------- */
+const cafOf = e => (e.caf != null ? e.caf : ((foodPool().find(f => f.n === e.n) || {}).caf || 0)) * e.q;
+const ethOf = e => (e.eth != null ? e.eth : ((foodPool().find(f => f.n === e.n) || {}).eth || 0)) * e.q;
+function subDay(k) {
+  let caf = 0, cafPm = 0, cafLast = null, eth = 0; foodOf(k).forEach(e => { const c = cafOf(e), a = ethOf(e), m = e.t ? hm(e.t) : null; caf += c; eth += a; if (c > 0 && m !== null) { if (m >= 14 * 60) cafPm += c; cafLast = cafLast === null ? m : Math.max(cafLast, m); } });
+  return { caf, cafPm, cafLast, eth, units: eth / 10 };
+}
+function subLinks() {
+  const out = [], A = avgOf, rows = S.sleep.map(x => ({ x, s: subDay(dk(new Date(x.d + 'T12:00').getTime() - DAY)), dur: slDur(x), q: x.q })); if (rows.length < 3) return out;
+  const qa = a => { const z = a.filter(r => r.q); return z.length >= 3 ? round(A(z.map(r => r.q)), 1) + '/4' : '–'; };
+  const cmp = (g1, g0) => ({ d1: A(g1.map(r => r.dur)), d0: A(g0.map(r => r.dur)), bad: A(g1.map(r => r.dur)) < A(g0.map(r => r.dur)) - 0.3 || (g1.filter(r => r.q).length >= 3 && g0.filter(r => r.q).length >= 3 && A(g1.filter(r => r.q).map(r => r.q)) < A(g0.filter(r => r.q).map(r => r.q)) - 0.3) });
+  const c1 = rows.filter(r => r.s.cafPm >= 50), c0 = rows.filter(r => r.s.cafPm < 50);
+  if (c1.length >= 3 && c0.length >= 3) { const c = cmp(c1, c0); out.push({ lvl: c.bad ? 'warn' : 'info', title: 'Caffeine sau 14h và giấc ngủ', body: `Đêm sau ngày uống từ 50 mg caffeine trở lên sau 14h: ngủ TB ${durStr(c.d1)}, chất lượng ${qa(c1)} (${c1.length} đêm). Các đêm khác: ${durStr(c.d0)}, ${qa(c0)} (${c0.length} đêm).` }); }
+  else out.push({ lvl: 'info', title: 'Caffeine sau 14h và giấc ngủ', body: `Cần ít nhất 3 đêm sau ngày có caffeine sau 14h và 3 đêm không để so sánh. Hiện ${c1.length} và ${c0.length}.` });
+  const gaps = rows.filter(r => r.s.cafLast !== null).map(r => (r.x.bed - (new Date(dk(new Date(r.x.d + 'T12:00').getTime() - DAY) + 'T00:00').getTime() + r.s.cafLast * 60000)) / 36e5).filter(g => g >= 0 && g <= 18);
+  if (gaps.length >= 3) { const near = gaps.filter(g => g < 8).length; out.push({ lvl: near / gaps.length >= .5 ? 'warn' : 'good', title: 'Caffeine cuối so với giờ ngủ', body: `Caffeine cuối cùng trong ngày cách giờ đi ngủ trung bình ${round(A(gaps), 1)} giờ; ${near}/${gaps.length} đêm cách dưới 8 giờ. Nên ngừng caffeine ít nhất 8 giờ trước khi ngủ.` }); }
+  const a1 = rows.filter(r => r.s.eth > 0), a0 = rows.filter(r => r.s.eth === 0);
+  if (a1.length >= 3 && a0.length >= 3) { const c = cmp(a1, a0); out.push({ lvl: c.bad ? 'warn' : 'info', title: 'Rượu bia và giấc ngủ', body: `Đêm sau ngày uống rượu bia: ngủ TB ${durStr(c.d1)}, chất lượng ${qa(a1)} (${a1.length} đêm). Các đêm khác: ${durStr(c.d0)}, ${qa(a0)} (${a0.length} đêm). Cồn thường làm giấc ngủ nông và hay tỉnh giấc.` }); }
+  else if (a1.length) out.push({ lvl: 'info', title: 'Rượu bia và giấc ngủ', body: `Có ${a1.length} đêm sau ngày uống rượu bia; cần ít nhất 3 đêm có và 3 đêm không để so sánh.` });
+  return out;
+}
+function subInsights(rows) {
+  const I = [], last7 = rows.slice(-7), ca = last7.filter(r => r.s.caf > 0), units7 = last7.reduce((t, r) => t + r.s.units, 0), hl = fattyLiver() || uricHigh();
+  if (ca.length >= 2) { const av = A_(ca.map(r => r.s.caf)), over = ca.filter(r => r.s.caf > 400).length; I.push({ lvl: over || av > 400 ? 'warn' : 'good', title: 'Caffeine hằng ngày', body: `Trung bình ${Math.round(av)} mg/ngày (7 ngày, ${ca.length} ngày có uống)${over ? `, ${over} ngày vượt 400 mg` : ''}. Mức tối đa thường khuyến nghị cho người trưởng thành khoẻ mạnh là khoảng 400 mg/ngày (≈ 4 ly cà phê phin nhỏ).` }); const pm = ca.filter(r => r.s.cafPm >= 50).length; if (pm >= 2) I.push({ lvl: 'warn', title: 'Caffeine buổi chiều tối', body: `${pm}/7 ngày có từ 50 mg caffeine sau 14h. Caffeine tồn tại trong cơ thể 6–8 giờ, nên chuyển sang trước 14h để ngủ ngon hơn.` }); }
+  if (units7 > 0) I.push({ lvl: hl || units7 > 14 ? 'warn' : 'info', title: 'Rượu bia 7 ngày qua', body: `${round(units7, 1)} đơn vị cồn trong ${last7.filter(r => r.s.units > 0).length} ngày. ${hl ? 'Bạn có gan nhiễm mỡ hoặc acid uric cao: bia và rượu làm nặng hơn cả hai, tốt nhất nên tránh hẳn (hãy hỏi bác sĩ).' : 'Mức giới hạn thường dùng là không quá 14 đơn vị/tuần và không quá 2 đơn vị/ngày với nam, kèm các ngày không uống.'}` });
+  else if (hl) I.push({ lvl: 'good', title: 'Không uống rượu bia', body: 'Tuần qua bạn không ghi rượu bia. Rất tốt cho gan và acid uric.' });
+  return I;
+}
+const A_ = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+function vSubs() {
+  foodDay = dk(); const T = subDay(dk()), days = Array.from({ length: 14 }, (_, i) => Date.now() - (13 - i) * DAY), rows = days.map(t => ({ t, s: subDay(dk(t)) }));
+  const wkU = rows.slice(-7).reduce((t, r) => t + r.s.units, 0), hl = fattyLiver() || uricHigh(), pool = foodPool();
+  const chips = a => a.map(f => `<button class="btn sm" data-a="addFood" data-n="${esc(f.n)}" style="margin:3px 3px 0 0">${esc(f.n)}</button>`).join('');
+  const cafChips = chips(pool.filter(f => f.caf >= 50)), ethChips = chips(pool.filter(f => f.eth));
+  const sinceBed = T.cafLast !== null ? `Caffeine cuối lúc ${hmStr(T.cafLast)}.${(() => { const b = hm(S.profile.bedTarget || '23:00'), g = ((b - T.cafLast + 1440) % 1440) / 60; return ` Còn ${round(g, 1)} giờ đến giờ ngủ mục tiêu (nên từ 8 giờ trở lên).`; })()}` : 'Hôm nay chưa ghi caffeine.';
+  const ins = subInsights(rows).map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '💡' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('');
+  const links = subLinks().map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '🔎' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('');
+  return `${head('Caffeine và rượu bia', '#/food')}
+  <div class="card"><div class="row"><b style="font-size:24px">${Math.round(T.caf)}</b><span class="sub">/ 400 mg caffeine hôm nay</span></div><div class="bar"><i class="${T.caf > 400 ? 'over' : ''}" style="width:${Math.min(100, T.caf / 4)}%"></i></div><div class="sub">${esc(sinceBed)}</div></div>
+  <div class="card"><div class="row"><b style="font-size:24px">${round(T.units, 1)}</b><span class="sub">đơn vị cồn hôm nay · 7 ngày: ${round(wkU, 1)} / 14</span></div><div class="bar"><i class="${wkU > 14 || (hl && wkU > 0) ? 'over' : ''}" style="width:${Math.min(100, wkU / 14 * 100)}%"></i></div><div class="sub">1 đơn vị = 10 g cồn nguyên chất (≈ 1 lon bia 330 ml). ${hl ? 'Bạn có gan nhiễm mỡ hoặc acid uric cao nên tốt nhất không uống.' : ''}</div></div>
+  <h2>Ghi nhanh caffeine</h2><div class="card">${cafChips}<div class="sub mt">Chạm một món để chọn lượng và giờ, mặc định là giờ hiện tại.</div></div>
+  <h2>Ghi nhanh rượu bia</h2><div class="card">${ethChips}</div>
+  <h2>Ghi tay</h2><div class="card"><b>☕ Caffeine</b><input id="sc-name" class="mt" placeholder="Tên, ví dụ: Cà phê quán"><div class="grid2"><div><label>Caffeine (mg)</label><input id="sc-mg" inputmode="decimal" placeholder="vd 120"></div><div><label>Giờ</label><input id="sc-t" type="time" value="${nowT()}"></div></div><button class="btn block mt" data-a="subCaf">Lưu caffeine</button>
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><b>🍺 Rượu bia</b><input id="sa-name" class="mt" placeholder="Tên, ví dụ: Rượu nhà nấu"><div class="grid3"><div><label>Thể tích (ml)</label><input id="sa-ml" inputmode="decimal" placeholder="vd 100"></div><div><label>Nồng độ (%)</label><input id="sa-abv" inputmode="decimal" placeholder="vd 40"></div><div><label>Giờ</label><input id="sa-t" type="time" value="${nowT()}"></div></div><button class="btn block mt" data-a="subAlc">Lưu rượu bia</button></div>
+  <h2>Nhận định</h2>${ins || '<div class="empty">Ghi vài ngày để có nhận định.</div>'}${links ? `<h2>Liên hệ với giấc ngủ</h2>${links}` : '<div class="sub">Để liên hệ với giấc ngủ, hãy ghi giờ ngủ trong mục <a href="#/sleep" style="text-decoration:underline">Giấc ngủ</a> (cần ít nhất 3 đêm).</div>'}
+  <h2>Caffeine 14 ngày (mg)</h2><div class="card">${barChart(rows.map(r => ({ label: fmtD(r.t), v: Math.round(r.s.caf), cur: r.s.caf > 0 && r.s.caf <= 400 })))}<div class="sub">Cột nổi bật là ngày trong mức dưới 400 mg.</div></div>
+  <h2>Rượu bia 14 ngày (đơn vị cồn)</h2><div class="card">${barChart(rows.map(r => ({ label: fmtD(r.t), v: round(r.s.units, 1), cur: false })))}</div>
+  <div class="sub mt">Hàm lượng caffeine và cồn là ước tính theo cỡ ly phổ biến. Cà phê phin ở quán thường mạnh hơn mức ước tính. Thông tin chỉ mang tính tham khảo.</div>`;
+}
+
 /* ---------- Giấc ngủ ---------- */
 const slMin = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
 const hmStr = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
@@ -753,8 +805,7 @@ function sleepLinks() {
     if ((S.food[prev] || []).some(f => f.t && hm(f.t) >= 15 * 60 && /cà phê|bạc xỉu|trà sữa|tăng lực|matcha|latte|cappuccino|americano/i.test(f.n))) caf.push(x); });
   if (gaps.length >= 3) { const near = gaps.filter(x => x.g < 2), far = gaps.filter(x => x.g >= 3), q = a => a.filter(x => x.q); out.push({ lvl: near.length / gaps.length >= .4 ? 'warn' : 'good', title: 'Bữa cuối so với giờ ngủ', body: `Khoảng cách từ bữa cuối đến giờ đi ngủ trung bình ${round(A(gaps.map(x => x.g)), 1)} giờ; ${near.length}/${gaps.length} đêm ăn trong vòng 2 giờ trước khi ngủ.${near.length >= 3 && far.length >= 3 && q(near).length >= 3 && q(far).length >= 3 ? ` Chất lượng ngủ khi ăn sát giờ ngủ: ${round(A(q(near).map(x => x.q)), 1)}/4, khi ăn cách ≥3 giờ: ${round(A(q(far).map(x => x.q)), 1)}/4.` : ''} Nên ăn xong trước giờ ngủ ít nhất 2–3 giờ.` }); }
   else out.push({ lvl: 'info', title: 'Bữa cuối so với giờ ngủ', body: `Cần ghi giờ ăn tối và giờ ngủ trong ít nhất 3 đêm (hiện ${gaps.length}).` });
-  const nocaf = S.sleep.filter(x => !caf.includes(x));
-  if (caf.length >= 3 && nocaf.length >= 3) out.push({ lvl: A(caf.map(slDur)) < A(nocaf.map(slDur)) - 0.3 ? 'warn' : 'info', title: 'Cà phê, trà sữa sau 15h', body: `Đêm sau ngày uống cà phê hoặc trà sữa sau 15h: ngủ TB ${durStr(A(caf.map(slDur)))} (${caf.length} đêm); đêm khác ${durStr(A(nocaf.map(slDur)))} (${nocaf.length} đêm). Caffeine tồn tại trong cơ thể 6–8 giờ.` });
+  out.push(...subLinks());
   const lw = [], ot = []; S.sleep.forEach(x => { const prev = dk(new Date(x.d + 'T12:00').getTime() - DAY), late = S.sessions.some(s => dk(s.date) === prev && slMin(s.date + s.dur * 1000) >= 20 * 60 && slMin(s.date + s.dur * 1000) < 24 * 60); (late ? lw : ot).push(x); });
   const qq = a => a.filter(x => x.q); if (lw.length >= 3 && ot.length >= 3 && qq(lw).length >= 3 && qq(ot).length >= 3) out.push({ lvl: A(qq(lw).map(x => x.q)) < A(qq(ot).map(x => x.q)) - 0.3 ? 'warn' : 'info', title: 'Tập muộn (kết thúc sau 20h)', body: `Chất lượng ngủ sau buổi tập muộn ${round(A(qq(lw).map(x => x.q)), 1)}/4 (${lw.length} đêm); đêm khác ${round(A(qq(ot).map(x => x.q)), 1)}/4 (${ot.length} đêm).` });
   return out;
@@ -774,7 +825,7 @@ function vSleep() {
   const ins = sleepInsights(14).map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '💡' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('');
   const links = st.n >= 3 ? sleepLinks().map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '🔎' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('') : '';
   const hist = L.slice(0, 14).map(x => `<div class="item"><div class="sp"><b>${fmtD(x.wake)} · ${durStr(slDur(x))}</b> ${x.q ? QI[x.q - 1] : ''}<div class="sub">${tmStr(x.bed)} → ${tmStr(x.wake)}</div></div><button class="x" data-a="sleepDel" data-id="${x.id}" aria-label="Xoá">✕</button></div>`).join('');
-  return `${head('Giấc ngủ', '#/')}${top}
+  return `${head('Giấc ngủ', '#/')}<a class="btn block" href="#/subs">☕🍺 Ghi caffeine và rượu bia</a><div class="mt">${top}</div>
   <h2>Tổng quan 14 ngày</h2>${kp}
   ${st.n ? `<h2>Thời lượng ngủ (giờ)</h2><div class="card">${barChart(bars, 'g')}<div class="sub">Cột nổi bật là đêm đạt mục tiêu ${durStr(goal)}.</div></div>` : ''}
   ${bedPts.length >= 2 ? `<h2>Xu hướng giờ đi ngủ</h2><div class="card">${lineChart(bedPts)}<div class="sub">Số liệu là giờ trong ngày, trên 24 nghĩa là sau nửa đêm (ví dụ 24,5 là 00:30).</div></div>` : ''}
@@ -908,6 +959,7 @@ function reportData(ws) {
   const sl = S.sleep.filter(x => inW(x.wake)), psl = S.sleep.filter(x => inW(x.wake, pws, ws));
   D.slN = sl.length; D.slAvg = sl.length ? avgOf(sl.map(slDur)) : 0; D.pSlAvg = psl.length ? avgOf(psl.map(slDur)) : 0;
   D.slBed = sl.length ? unshiftBed(avgOf(sl.map(x => shiftBed(slMin(x.bed))))) : 0; D.slWake = sl.length ? unshiftWake(avgOf(sl.map(x => shiftWake(slMin(x.wake))))) : 0; D.slSd = sl.length >= 2 ? sdOf(sl.map(x => shiftBed(slMin(x.bed)))) : 0;
+  const sdy = D.days.map(d => subDay(d.k)); D.cafDays = sdy.filter(x => x.caf > 0).length; D.cafAvg = D.cafDays ? sum(sdy, x => x.caf) / D.cafDays : 0; D.cafOver = sdy.filter(x => x.caf > 400).length; D.cafPm = sdy.filter(x => x.cafPm >= 50).length; D.units = sum(sdy, x => x.units); D.ethDays = sdy.filter(x => x.eth > 0).length;
   // điểm tuần
   const comp = [{ n: 'Tập luyện', w: 40, v: Math.min(1, ss.length / P.weeklyGoal) }];
   if (D.kHit !== null && D.valid >= 3) comp.push({ n: 'Calo đúng mục tiêu', w: 25, v: D.kHit }, { n: 'Đủ đạm', w: 20, v: D.pHit });
@@ -921,6 +973,9 @@ function reportData(ws) {
   if (D.kHit !== null && D.kHit >= .7) good.push(`Calo sát mục tiêu ở ${Math.round(D.kHit * 100)}% số ngày ghi đủ.`);
   if (D.pHit !== null && D.pHit >= .7) good.push(`Đủ đạm ở ${Math.round(D.pHit * 100)}% số ngày.`);
   if (D.pvol > 0 && D.vol > D.pvol * 1.05) good.push(`Khối lượng tạ tăng ${Math.round((D.vol / D.pvol - 1) * 100)}% so với tuần trước.`);
+  if (D.units > 0 && (fattyLiver() || uricHigh())) { bad.push(`Có ${D.ethDays} ngày uống rượu bia (${round(D.units, 1)} đơn vị cồn). Bạn có gan nhiễm mỡ hoặc acid uric cao nên tốt nhất tránh.`); next.push('Bỏ rượu bia tuần tới (gan nhiễm mỡ, acid uric cao); nếu khó, hãy hỏi bác sĩ.'); } else if (D.units > 14) bad.push(`Rượu bia ${round(D.units, 1)} đơn vị cồn, vượt mức tham khảo 14 đơn vị/tuần.`);
+  if (D.cafOver >= 2) bad.push(`${D.cafOver} ngày caffeine vượt 400 mg (TB ${Math.round(D.cafAvg)} mg/ngày).`);
+  if (D.cafPm >= 3) { bad.push(`${D.cafPm} ngày uống caffeine sau 14h, dễ làm khó ngủ.`); next.push('Dồn cà phê, trà, nước tăng lực sang trước 14h.'); }
   if (D.slN >= 3) { if (D.slAvg >= slGoal() - 0.25) good.push(`Ngủ trung bình ${durStr(D.slAvg)}/đêm, đạt mục tiêu ${durStr(slGoal())}.`); else if (D.slAvg < slGoal() - 1) { bad.push(`Ngủ trung bình chỉ ${durStr(D.slAvg)}/đêm, thiếu ${durStr(slGoal() - D.slAvg)} so với mục tiêu.`); next.push(`Đi ngủ sớm hơn khoảng ${Math.round((slGoal() - D.slAvg) * 60)} phút mỗi đêm (đặt nhắc chuẩn bị đi ngủ trong mục Giấc ngủ).`); } }
   if (D.runPace && D.pRunPace && D.runPace < D.pRunPace * 0.97) good.push(`Pace chạy nhanh hơn tuần trước ${Math.round((D.pRunPace - D.runPace) * 60)} giây/km (${fmtPace(D.runPace)}/km).`);
   if (D.pkm > 0 && D.km > D.pkm * 1.3) bad.push(`Quãng đường cardio tăng ${Math.round((D.km / D.pkm - 1) * 100)}% so với tuần trước. Nên giữ mức tăng khoảng 10% để tránh chấn thương.`);
@@ -946,6 +1001,7 @@ function reportText(D) {
   L.push(`Tập: ${D.ss.length}/${D.P.weeklyGoal} buổi, ${D.sets} set, tổng tạ ${round(D.vol / 1000, 1)} tấn${D.pvol ? ' (' + pctCh(D.vol, D.pvol) + ' so với tuần trước)' : ''}${D.prs.length ? ', ' + D.prs.length + ' kỷ lục' : ''}`);
   if (D.cn) L.push(`Cardio: ${D.cn} buổi, ${round(D.km, 1)} km, ${Math.round(D.cmin)} phút${D.steps ? ', ~' + D.steps.toLocaleString('vi-VN') + ' bước' : ''}${D.runPace ? ', pace chạy ' + fmtPace(D.runPace) + '/km' : ''}`);
   if (D.valid) L.push(`Ăn uống: trung bình ${Math.round(D.ak)} kcal (mục tiêu ${D.T.kcal}), đạm ${Math.round(D.ap)}g (mục tiêu ${D.T.protein}g), ghi ${D.logged}/7 ngày`);
+  if (D.cafDays || D.units) L.push(`Caffeine TB ${Math.round(D.cafAvg)} mg/ngày${D.units ? ', rượu bia ' + round(D.units, 1) + ' đơn vị cồn' : ''}`);
   if (D.slN) L.push(`Giấc ngủ: ${durStr(D.slAvg)}/đêm (mục tiêu ${durStr(slGoal())}), đi ngủ TB ${hmStr(D.slBed)}, ${D.slN}/7 đêm có ghi`);
   if (D.bw.length) L.push(`Cân nặng: trung bình ${round(D.wavg, 1)} kg${D.pwavg ? ' (' + (D.wavg - D.pwavg >= 0 ? '+' : '') + round(D.wavg - D.pwavg, 1) + ' kg so với tuần trước)' : ''}`);
   L.push('Ưu tiên tuần tới:'); D.next.forEach((n, i) => L.push(`${i + 1}. ${n}`));
@@ -980,6 +1036,7 @@ function vReport(key) {
   <h2>Ăn uống</h2><div class="card">${food}</div>
   <h2>Cơ thể</h2><div class="card">${body}</div>
   <h2>Giấc ngủ</h2><div class="card">${sleepB}</div>
+  <h2>Caffeine và rượu bia</h2><div class="card">${D.cafDays || D.units ? `<div class="grid2">${stat(D.cafDays ? Math.round(D.cafAvg) + ' mg' : '—', 'Caffeine TB/ngày có uống')}${stat(D.cafPm + '', 'Ngày caffeine sau 14h')}${stat(round(D.units, 1) + '', 'Đơn vị cồn tuần này')}${stat(D.ethDays + '', 'Ngày uống rượu bia')}</div>` : '<div class="empty">Chưa ghi caffeine hoặc rượu bia tuần này.</div>'}<a class="btn sm mt" href="#/subs">Xem chi tiết</a></div>
   <h2>Sức khoẻ</h2><div class="card">${health}</div>
   <h2>Ưu tiên cho tuần tới</h2>${D.next.map((n, i) => `<div class="ins"><b>${i + 1}.</b> <span class="sub">${esc(n)}</span></div>`).join('')}
   <div class="grid2 mt noprint"><button class="btn" data-a="repCopy">📋 Sao chép tóm tắt</button><button class="btn" data-a="repShare">📤 Chia sẻ</button><button class="btn" data-a="repPrint">🖨️ In / lưu PDF</button><button class="btn" data-a="repIcs">📅 Nhắc xem báo cáo</button></div>
@@ -1041,7 +1098,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'subs': html = vSubs(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1205,6 +1262,8 @@ const A = {
     const ev = ['BEGIN:VEVENT', 'UID:fittrack-report@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT15M', 'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:Xem báo cáo tuần FitTrack 📊', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Báo cáo tuần đã sẵn sàng', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//FitTrack VN//VI\r\n' + ev + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-bao-cao-tuan.ics'; a.click();
   },
+  subCaf() { const mg = num($('#sc-mg').value); if (mg <= 0) return toast('Nhập lượng caffeine (mg)'); (S.food[dk()] = S.food[dk()] || []).push({ n: ($('#sc-name').value || '').trim() || 'Caffeine (nhập tay)', k: 0, p: 0, q: 1, t: $('#sc-t').value || nowT(), caf: mg }); save(); toast('Đã lưu ' + Math.round(mg) + ' mg caffeine'); rerender(); },
+  subAlc() { const ml = num($('#sa-ml').value), abv = num($('#sa-abv').value); if (ml <= 0 || abv <= 0) return toast('Nhập thể tích và nồng độ'); const eth = ml * abv / 100 * 0.789; (S.food[dk()] = S.food[dk()] || []).push({ n: ($('#sa-name').value || '').trim() || 'Rượu bia (nhập tay)', k: Math.round(eth * 7), p: 0, q: 1, t: $('#sa-t').value || nowT(), eth: round(eth, 1), alc: 1 }); save(); toast('Đã lưu ' + round(eth / 10, 1) + ' đơn vị cồn'); rerender(); },
   sleepStart() { S.sleepNow = { bed: Date.now() }; save(); toast('Chúc bạn ngủ ngon 🌙'); rerender(); },
   sleepCancel() { S.sleepNow = null; save(); rerender(); },
   sleepWake() {
