@@ -710,6 +710,7 @@ function vInsights() {
 }
 
 /* ---------- Caffeine và rượu bia ---------- */
+const subChips = a => a.map(f => `<button class="btn sm" data-a="addFood" data-n="${esc(f.n)}" style="margin:3px 3px 0 0">${esc(f.n)}</button>`).join('');
 const cafOf = e => (e.caf != null ? e.caf : ((foodPool().find(f => f.n === e.n) || {}).caf || 0)) * e.q;
 const ethOf = e => (e.eth != null ? e.eth : ((foodPool().find(f => f.n === e.n) || {}).eth || 0)) * e.q;
 function subDay(k) {
@@ -742,7 +743,10 @@ function vSubs() {
   foodDay = dk(); const T = subDay(dk()), days = Array.from({ length: 14 }, (_, i) => Date.now() - (13 - i) * DAY), rows = days.map(t => ({ t, s: subDay(dk(t)) }));
   const wkU = rows.slice(-7).reduce((t, r) => t + r.s.units, 0), hl = fattyLiver() || uricHigh(), pool = foodPool();
   const chips = a => a.map(f => `<button class="btn sm" data-a="addFood" data-n="${esc(f.n)}" style="margin:3px 3px 0 0">${esc(f.n)}</button>`).join('');
-  const cafChips = chips(pool.filter(f => f.caf >= 50)), ethChips = chips(pool.filter(f => f.eth));
+  const cafChips = chips(pool.filter(f => f.caf >= 50)), eth = pool.filter(f => f.eth), beers = eth.filter(f => f.beer), others = eth.filter(f => !f.beer), cnt = {};
+  Object.keys(S.food).filter(k => k >= dk(Date.now() - 60 * DAY)).forEach(k => foodOf(k).forEach(e => { if (ethOf(e) > 0) cnt[e.n] = (cnt[e.n] || 0) + 1; }));
+  const recent = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => pool.find(f => f.n === x[0])).filter(Boolean);
+  const ethChips = `${recent.length ? `<div class="sub">Hay uống</div>${chips(recent)}<hr style="border:0;border-top:1px solid var(--line);margin:12px 0">` : ''}<div class="sub">Bia (${beers.length} loại)</div><input id="beer-q" data-in="beerq" placeholder="Tìm bia: tiger bac 250, heineken, saigon..." class="mt"><div id="beer-list" class="mt">${chips(beers.slice(0, 12))}</div><div class="sub" id="beer-more">Gõ tên để tìm trong ${beers.length} loại bia.</div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div class="sub">Rượu khác</div>${chips(others)}`;
   const sinceBed = T.cafLast !== null ? `Caffeine cuối lúc ${hmStr(T.cafLast)}.${(() => { const b = hm(S.profile.bedTarget || '23:00'), g = ((b - T.cafLast + 1440) % 1440) / 60; return ` Còn ${round(g, 1)} giờ đến giờ ngủ mục tiêu (nên từ 8 giờ trở lên).`; })()}` : 'Hôm nay chưa ghi caffeine.';
   const ins = subInsights(rows).map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '💡' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('');
   const links = subLinks().map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '🔎' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('');
@@ -1286,7 +1290,7 @@ document.addEventListener('click', e => {
 });
 function onInput(e, committed) {
   const el = e.target, k = el.dataset.in; if (!k) return;
-  if (committed && (k === 'fq' || k === 'pq')) return; // tránh vẽ lại danh sách giữa lúc đang chạm
+  if (committed && (k === 'fq' || k === 'pq' || k === 'beerq')) return; // tránh vẽ lại danh sách giữa lúc đang chạm
   if (k === 'note') { S.active.note = el.value; save(); }
   else if (k === 'ws') { const s = S.active.exs[+el.dataset.i].sets[+el.dataset.j]; s[el.dataset.f] = el.value; save(); }
   else if (k === 'fm') fmUpdate(el.dataset.f);
@@ -1303,6 +1307,7 @@ function onInput(e, committed) {
   else if (committed && k === 'wtime') { const w = (S.waterLog[foodDay] || []).find(x => x.id === el.dataset.id); if (w && el.value) { w.t = el.value; save(); } }
   else if (committed && k === 'wstart') { const v = new Date(el.value).getTime(); if (v && v <= Date.now() + 60000 && S.active) { S.active.start = v; save(); } }
   else if (committed && k === 'ftime') { const f = foodOf(foodDay)[+el.dataset.i]; if (f && el.value) { f.t = el.value; save(); } }
+  else if (k === 'beerq') { const q = el.value.trim(), all = foodPool().filter(f => f.beer), list = q ? all.filter(f => hitQ(f.n, q)) : all.slice(0, 12); $('#beer-list').innerHTML = subChips(list) || '<span class="sub">Không thấy loại này. Dùng mục Ghi tay bên dưới.</span>'; const m = $('#beer-more'); if (m) m.textContent = q ? `${list.length} kết quả` : `Gõ tên để tìm trong ${all.length} loại bia.`; }
   else if (committed && k === 'dimAuto') { try { localStorage.setItem('fittrack-dim', el.checked ? '1' : '0'); } catch (e) {} }
   else if (committed && k === 'impck') { IMP[+el.dataset.i].on = el.checked; }
   else if (committed && k === 'imptype') { IMP[+el.dataset.i].type = el.value; }
