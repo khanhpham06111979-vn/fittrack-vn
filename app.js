@@ -465,6 +465,7 @@ function fmUpdate(src) {
 function foodButtons() {
   const q = fold(foodQ); let all = foodPool().filter(f => !q || hitQ(f.n, q));
   if (foodCat === 'drink') all = all.filter(f => f.ml); else if (foodCat === 'alc') all = all.filter(f => f.alc); else if (foodCat === 'snack') all = all.filter(f => f.snk && !f.ml); else if (foodCat === 'mix') all = all.filter(f => f.mix);
+  if (q) { const w = fold(q).split(/\s+/)[0]; all = [...all].sort((x, y) => (fold(y.n).startsWith(w) ? 1 : 0) - (fold(x.n).startsWith(w) ? 1 : 0)); }
   const list = (q || foodCat) ? all : all.slice(0, 14);
   return list.map(f => `<button class="btn sm" data-a="addFood" data-n="${esc(f.n)}" style="margin:3px 3px 0 0">${f.mine ? '⭐ ' : f.ua && uricHigh() ? '🌿 ' : ''}${esc(f.n)} · ${f.k}</button>`).join('') || '<span class="sub">Không có, hãy thêm món riêng bên dưới.</span>';
 }
