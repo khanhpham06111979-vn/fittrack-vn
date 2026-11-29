@@ -406,6 +406,12 @@ const FOODS = [
   { n: 'Trứng chần nước phở (1 quả)', g: 55, k: 80, p: 6, snk: 1 },
   { n: 'Thịt bò tái thêm (1 phần 50g)', g: 50, k: 85, p: 11, snk: 1 },
   { n: 'Nước dùng phở (1 bát)', g: 300, k: 45, p: 4, snk: 1 },
+  { n: 'Bún riêu tôm khô, cà chua (1 tô)', g: 450, k: 380, p: 17, snk: 1, pur: 1 },
+  { n: 'Bún riêu tôm khô, cà chua, thêm đậu hũ chiên (1 tô)', g: 500, k: 460, p: 23, snk: 1, pur: 1 },
+  { n: 'Bún riêu cua đồng (1 tô)', g: 450, k: 420, p: 22, snk: 1, pur: 1 },
+  { n: 'Bún riêu ốc (1 tô)', g: 450, k: 400, p: 20, snk: 1, pur: 1 },
+  { n: 'Bún riêu chay, đậu hũ cà chua (1 tô)', g: 450, k: 360, p: 13, snk: 1 },
+  { n: 'Tôm khô nhỏ (1 muỗng canh 10g)', g: 10, k: 28, p: 5, snk: 1, pur: 1 },
 ];
 
 // MET cho cardio (ước tính kcal = MET × kg × giờ); chạy bộ tính riêng theo km
