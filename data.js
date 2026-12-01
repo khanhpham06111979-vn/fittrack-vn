@@ -497,3 +497,101 @@ const MARKERS = [
   ['Tầm soát', 'cyfra', 'Cyfra 21-1', 'ng/mL', 0.1, 3.3],
   ['Khác', 'vitd', 'Vitamin D (25-OH)', 'ng/mL', 30, 100],
 ].map(a => ({ g: a[0], k: a[1], n: a[2], u: a[3], lo: a[4], hi: a[5], opt: a[6] }));
+
+
+/* ===== Bài tập tại nhà, yoga, pickleball (cho chương trình mẫu) ===== */
+(function () {
+  const X = (id, name, g, type, min, max, cue) => EXERCISES.push({ id, name, g, type, min, max, cue });
+  // Mông, chân
+  X('sumo-squat', 'Squat chân rộng (sumo)', 'Chân', 'bw', 12, 20, 'Hai chân rộng hơn vai, mũi chân hướng chéo ra, hạ hông, gối theo hướng mũi chân, siết mông khi đứng lên.');
+  X('reverse-lunge', 'Bước chùng lùi', 'Chân', 'bw', 8, 15, 'Bước một chân ra sau, hạ gối sau gần sàn, thân thẳng. Mỗi chân tính một lần, ít áp lực lên gối hơn bước chùng tiến.');
+  X('side-lunge', 'Bước chùng ngang', 'Chân', 'bw', 8, 12, 'Bước rộng sang một bên, hông ra sau, chân còn lại thẳng. Mỗi bên tính một lần.');
+  X('step-up', 'Bước lên bậc hoặc ghế vững', 'Chân', 'bw', 8, 15, 'Đặt cả bàn chân lên bậc, đẩy bằng gót, đứng thẳng hông. Mỗi chân tính một lần.');
+  X('wall-sit', 'Ngồi tựa tường', 'Chân', 'time', 20, 60, 'Lưng áp tường, đùi song song sàn, gối trên cổ chân. Nhập số giây.');
+  X('donkey-kick', 'Đá chân ra sau (quỳ chống tay)', 'Mông', 'bw', 12, 20, 'Quỳ chống tay, bụng siết, đá gót lên trần, không võng lưng. Mỗi chân tính một lần.');
+  X('fire-hydrant', 'Nâng chân sang ngang (quỳ chống tay)', 'Mông', 'bw', 12, 20, 'Giữ hông ngang, nâng gối sang bên như chó đi tiểu, siết mông ở trên cùng.');
+  X('side-leg-raise', 'Nằm nghiêng nâng chân', 'Mông', 'bw', 12, 20, 'Nằm nghiêng, chân trên nâng lên chậm, mũi chân hơi chúc xuống, không xoay hông.');
+  X('clamshell', 'Mở khép chân nằm nghiêng (clamshell)', 'Mông', 'bw', 12, 20, 'Nằm nghiêng, gập gối, mở gối trên như vỏ sò, hai gót chạm nhau. Có thể thêm dây kháng lực.');
+  X('single-leg-bridge', 'Cầu mông một chân', 'Mông', 'bw', 8, 15, 'Nằm ngửa, một chân thẳng lên, đẩy hông lên bằng chân còn lại, siết mông. Mỗi chân tính một lần.');
+  X('band-lateral-walk', 'Đi ngang với dây kháng lực', 'Mông', 'bw', 10, 20, 'Dây quanh trên gối, hạ nhẹ người, bước ngang giữ dây căng. Mỗi hướng tính một bước.');
+  // Thân trên
+  X('wall-pushup', 'Hít đất chống tường', 'Ngực', 'bw', 12, 25, 'Hai tay chống tường ngang vai, thân thẳng, gập khuỷu đưa ngực gần tường rồi đẩy ra. Bắt đầu nhẹ nhàng nhất.');
+  X('knee-pushup', 'Hít đất quỳ gối', 'Ngực', 'bw', 8, 20, 'Quỳ gối, thân thẳng từ gối đến đầu, hạ ngực gần sàn, khuỷu khoảng 45 độ so với thân.');
+  X('band-row', 'Kéo dây kháng lực (lưng)', 'Lưng', 'bw', 12, 20, 'Ngồi hoặc đứng, dây quanh vật chắc, kéo khuỷu về sau siết bả vai 1 giây rồi thả chậm. Nhập kg nếu bạn biết mức dây.');
+  X('band-pull-apart', 'Kéo giãn dây trước ngực (vai sau)', 'Vai', 'bw', 12, 20, 'Hai tay cầm dây ngang ngực, kéo rộng sang hai bên, siết bả vai, tốt cho tư thế.');
+  X('band-shoulder-press', 'Đẩy vai với dây kháng lực', 'Vai', 'bw', 10, 15, 'Giẫm dây dưới chân, đẩy hai tay lên cao, không ưỡn lưng.');
+  X('band-curl', 'Cuốn dây kháng lực (tay trước)', 'Tay trước', 'bw', 12, 20, 'Giẫm dây, khuỷu sát thân, cuốn lên vai chậm, hạ chậm.');
+  X('band-pushdown', 'Ép dây kháng lực xuống (tay sau)', 'Tay sau', 'bw', 12, 20, 'Dây móc cao, khuỷu sát thân, duỗi thẳng tay xuống và siết tay sau.');
+  X('superman', 'Nằm sấp nâng người (superman)', 'Lưng', 'bw', 10, 15, 'Nằm sấp, nâng tay và chân lên cùng lúc, giữ 2 giây, cổ thẳng. Tốt cho lưng dưới.');
+  X('side-plank', 'Plank nghiêng', 'Core', 'time', 20, 45, 'Chống khuỷu, thân thẳng từ đầu đến gót, hông nâng cao. Mỗi bên một lần, nhập số giây.');
+  // Core
+  X('dead-bug', 'Bọ chết (dead bug)', 'Core', 'bw', 8, 15, 'Nằm ngửa, tay chân thẳng lên trần, hạ tay và chân đối diện chậm, lưng dán sàn. Mỗi bên tính một lần.');
+  X('bird-dog', 'Chó chim (bird dog)', 'Core', 'bw', 8, 12, 'Quỳ chống tay, duỗi tay và chân đối diện ngang thân, giữ 2 giây, hông không xoay.');
+  X('bicycle-crunch', 'Gập bụng đạp xe', 'Core', 'bw', 12, 24, 'Khuỷu chạm gối đối diện chậm, không kéo cổ. Mỗi bên tính một lần.');
+  X('russian-twist', 'Xoay người ngồi (Russian twist)', 'Core', 'bw', 12, 24, 'Ngồi ngả nhẹ, chân co, xoay thân sang hai bên. Có thể cầm chai nước.');
+  X('mountain-climber', 'Leo núi tại chỗ', 'Core', 'time', 20, 45, 'Tư thế plank tay thẳng, kéo gối về ngực luân phiên. Chậm lại nếu mệt. Nhập số giây.');
+  // Cardio nhẹ, ít tác động
+  X('jumping-jack', 'Nhảy dang tay chân', 'Cardio', 'time', 30, 60, 'Nhảy nhẹ, tay chân mở khép nhịp nhàng. Giảm tác động bằng cách bước ngang thay vì nhảy.');
+  X('march-high-knees', 'Đi nâng cao gối tại chỗ', 'Cardio', 'time', 30, 60, 'Nâng gối cao ngang hông, vung tay, ít tác động lên khớp. Nhập số giây.');
+  X('step-touch', 'Bước chạm ngang (step touch)', 'Cardio', 'time', 30, 60, 'Bước sang hai bên nhịp nhàng, vung tay, nâng nhịp theo nhạc.');
+  X('skater-hop', 'Trượt băng bước ngang', 'Cardio', 'time', 30, 45, 'Bước chéo sang hai bên như trượt băng, hạ nhẹ người. Giữ gối thẳng hàng mũi chân.');
+  X('jump-rope', 'Nhảy dây', 'Cardio', 'time', 30, 90, 'Nhảy thấp, tiếp đất bằng mũi chân, cổ tay quay dây. Nhập số giây.');
+  // Yoga và giãn cơ (số giây giữ)
+  X('yoga-catcow', 'Mèo bò (cat-cow)', 'Dẻo dai', 'time', 40, 90, 'Quỳ chống tay, thở vào võng lưng, thở ra cong lưng, chậm theo hơi thở.');
+  X('yoga-downdog', 'Chó úp mặt', 'Dẻo dai', 'time', 30, 60, 'Hông đẩy lên cao, gót hướng xuống sàn (không cần chạm), lưng thẳng, gập gối nếu đùi sau căng.');
+  X('yoga-warrior2', 'Chiến binh II (mỗi bên)', 'Dẻo dai', 'time', 20, 45, 'Chân trước gập 90 độ, hai tay dang ngang, mắt nhìn tay trước. Mỗi bên một lần.');
+  X('yoga-triangle', 'Tam giác (mỗi bên)', 'Dẻo dai', 'time', 20, 40, 'Hai chân rộng, nghiêng người sang một bên, tay trên chạm cao, ngực mở. Mỗi bên một lần.');
+  X('yoga-chair', 'Thế ghế (utkatasana)', 'Dẻo dai', 'time', 20, 45, 'Ngồi xuống như ghế, tay giơ cao, gối không vượt mũi chân, siết bụng.');
+  X('yoga-cobra', 'Rắn hổ mang', 'Dẻo dai', 'time', 20, 40, 'Nằm sấp, chống tay nâng ngực nhẹ, vai thả xa tai, không ưỡn quá sức.');
+  X('yoga-pigeon', 'Bồ câu (mỗi bên)', 'Dẻo dai', 'time', 30, 60, 'Giãn cơ hông và mông, nghiêng người về trước nhẹ nhàng, dừng nếu gối đau. Mỗi bên một lần.');
+  X('yoga-child', 'Thế em bé', 'Dẻo dai', 'time', 40, 90, 'Ngồi lên gót, gập người về trước, trán chạm sàn, thở sâu và thả lỏng.');
+  X('yoga-bridge', 'Thế cây cầu', 'Dẻo dai', 'time', 20, 40, 'Nằm ngửa, nâng hông, vai thả lỏng trên sàn, siết mông.');
+  X('yoga-tree', 'Thế cây (cân bằng, mỗi bên)', 'Dẻo dai', 'time', 20, 45, 'Đứng một chân, lòng bàn chân kia đặt lên đùi hoặc bắp chân (không đặt lên gối), tay chắp trước ngực. Mỗi bên một lần.');
+  X('yoga-seated-fold', 'Gập người về trước (ngồi)', 'Dẻo dai', 'time', 30, 60, 'Ngồi duỗi chân, gập người từ hông, lưng dài, gập gối nhẹ nếu đùi sau căng.');
+  X('stretch-hipflexor', 'Giãn cơ gập hông (mỗi bên)', 'Dẻo dai', 'time', 30, 45, 'Quỳ một gối, đẩy hông ra trước, thân thẳng. Mỗi bên một lần.');
+  X('stretch-hamstring', 'Giãn đùi sau (mỗi bên)', 'Dẻo dai', 'time', 30, 45, 'Nằm ngửa, kéo một chân thẳng lên bằng dây hoặc khăn, giữ nhẹ nhàng. Mỗi bên một lần.');
+  X('stretch-chest', 'Giãn ngực qua khung cửa', 'Dẻo dai', 'time', 30, 45, 'Tay đặt lên khung cửa ngang vai, bước người về trước, mở ngực.');
+  X('yoga-savasana', 'Thả lỏng cuối buổi (savasana)', 'Dẻo dai', 'time', 60, 180, 'Nằm ngửa, thả lỏng toàn thân, thở đều chậm.');
+  // Pickleball: thể lực và phòng chấn thương
+  X('pb-shuffle', 'Di chuyển ngang (side shuffle)', 'Thể thao', 'time', 20, 40, 'Hạ trọng tâm, bước ngang không bắt chéo chân, tay sẵn sàng đón bóng.');
+  X('pb-split-step', 'Split step (nhún chuẩn bị đón bóng)', 'Thể thao', 'time', 20, 40, 'Nhún nhẹ hai bàn chân rộng bằng vai đúng lúc đối thủ chạm bóng, rồi bước tới bóng.');
+  X('pb-shadow', 'Vung vợt không bóng (forehand, backhand)', 'Thể thao', 'bw', 15, 30, 'Vung chậm đúng kỹ thuật, xoay hông và vai, kết thúc thăng bằng. Mỗi lần vung tính một lần.');
+  X('pb-forearm', 'Cuốn cổ tay (cầm chai nước hoặc tạ nhẹ)', 'Tay trước', 'bw', 15, 25, 'Tỳ cẳng tay lên đùi, gập và duỗi cổ tay chậm. Giúp cẳng tay khoẻ, giảm đau khuỷu khi chơi.');
+  X('pb-rotator', 'Xoay vai ngoài với dây (cuff vai)', 'Vai', 'bw', 12, 20, 'Khuỷu sát hông, gập 90 độ, xoay cẳng tay ra ngoài với dây nhẹ. Bảo vệ vai khi đánh bóng.');
+  X('pb-lunge-reach', 'Bước chùng với tay (với bóng)', 'Chân', 'bw', 8, 12, 'Bước chùng ra trước, tay với về phía trước như đỡ bóng thấp, giữ lưng thẳng. Mỗi chân tính một lần.');
+  X('pb-ankle-hops', 'Nhún cổ chân (ankle hops)', 'Bắp chân', 'time', 20, 30, 'Nhún thấp bằng cổ chân, gối gần như thẳng, tiếp đất nhẹ. Tăng độ vững cổ chân.');
+})();
+
+// Thêm các loại cardio khác (đặt sau mục 'Khác' để không đổi vị trí cũ)
+CARDIO_TYPES.push({ id: 'pickle', name: 'Pickleball', met: 5.5 }, { id: 'yoga', name: 'Yoga', met: 3 }, { id: 'dance', name: 'Aerobic, nhảy', met: 6.5 }, { id: 'badminton', name: 'Cầu lông', met: 5.5 }, { id: 'swim', name: 'Bơi', met: 7 });
+
+// Chương trình mẫu: chọn khi mở app lần đầu hoặc thêm sau ở tab Tập
+const PACKS = [
+  { id: 'home', icon: '🏠', name: 'Tại nhà: săn chắc, giảm mỡ', desc: 'Mông và đùi, thân trên với dây kháng lực, core, toàn thân nhanh. Ít dụng cụ.', routines: [
+    { id: 'w-glutes', name: 'Mông và đùi tại nhà', sub: 'Squat, bước chùng, cầu mông · khoảng 35 phút', main: 1, ex: [{ id: 'squat-bw', sets: 3 }, { id: 'sumo-squat', sets: 3 }, { id: 'reverse-lunge', sets: 3 }, { id: 'glute-bridge', sets: 3 }, { id: 'donkey-kick', sets: 2 }, { id: 'side-leg-raise', sets: 2 }, { id: 'calf-raise', sets: 2 }] },
+    { id: 'w-upper', name: 'Thân trên và tay', sub: 'Hít đất quỳ gối, dây kháng lực · khoảng 30 phút', main: 1, ex: [{ id: 'knee-pushup', sets: 3 }, { id: 'band-row', sets: 3 }, { id: 'band-pull-apart', sets: 3 }, { id: 'band-curl', sets: 2 }, { id: 'band-pushdown', sets: 2 }, { id: 'superman', sets: 2 }] },
+    { id: 'w-core', name: 'Core và dáng thẳng', sub: 'Plank, bọ chết, chó chim · khoảng 25 phút', main: 1, ex: [{ id: 'plank', sets: 3 }, { id: 'dead-bug', sets: 3 }, { id: 'bird-dog', sets: 3 }, { id: 'bicycle-crunch', sets: 3 }, { id: 'side-plank', sets: 2 }, { id: 'superman', sets: 2 }] },
+    { id: 'w-full', name: 'Toàn thân nhanh 30 phút', sub: 'Khi ít thời gian', ex: [{ id: 'squat-bw', sets: 3 }, { id: 'knee-pushup', sets: 3 }, { id: 'glute-bridge', sets: 3 }, { id: 'band-row', sets: 3 }, { id: 'dead-bug', sets: 2 }, { id: 'plank', sets: 2 }] },
+  ] },
+  { id: 'yoga', icon: '🧘', name: 'Yoga dẻo dai', desc: 'Một buổi yoga khoảng 25 phút và một buổi giãn cơ ngắn sau tập.', routines: [
+    { id: 'w-yoga', name: 'Yoga dẻo dai 25 phút', sub: 'Mèo bò, chó úp mặt, chiến binh, bồ câu, thả lỏng', ex: [{ id: 'yoga-catcow', sets: 1 }, { id: 'yoga-downdog', sets: 2 }, { id: 'yoga-warrior2', sets: 2 }, { id: 'yoga-triangle', sets: 2 }, { id: 'yoga-chair', sets: 2 }, { id: 'yoga-cobra', sets: 2 }, { id: 'yoga-pigeon', sets: 2 }, { id: 'yoga-bridge', sets: 2 }, { id: 'yoga-child', sets: 1 }, { id: 'yoga-savasana', sets: 1 }] },
+    { id: 'w-stretch', name: 'Giãn cơ sau tập 10 phút', sub: 'Hông, đùi sau, ngực, lưng', ex: [{ id: 'stretch-hipflexor', sets: 2 }, { id: 'stretch-hamstring', sets: 2 }, { id: 'stretch-chest', sets: 2 }, { id: 'yoga-seated-fold', sets: 1 }, { id: 'yoga-child', sets: 1 }] },
+  ] },
+  { id: 'pickle', icon: '🏓', name: 'Thể lực cho pickleball', desc: 'Di chuyển, bước chùng, cổ chân và vai để chơi tốt hơn và ít chấn thương.', routines: [
+    { id: 'w-pickle', name: 'Thể lực pickleball', sub: 'Di chuyển ngang, split step, vai, cổ chân · khoảng 30 phút', ex: [{ id: 'pb-shuffle', sets: 3 }, { id: 'pb-split-step', sets: 3 }, { id: 'pb-lunge-reach', sets: 3 }, { id: 'pb-shadow', sets: 3 }, { id: 'pb-rotator', sets: 2 }, { id: 'pb-forearm', sets: 2 }, { id: 'pb-ankle-hops', sets: 2 }, { id: 'single-leg-bridge', sets: 2 }] },
+  ] },
+  { id: 'cardio', icon: '🏃', name: 'Cardio nhẹ tại nhà', desc: 'Buổi cardio ít tác động lên khớp, hợp để đốt mỡ và tăng sức bền.', routines: [
+    { id: 'w-cardio', name: 'Cardio nhẹ tại nhà', sub: 'Mỗi bài 40 giây, nghỉ 20 giây · khoảng 25 phút', ex: [{ id: 'march-high-knees', sets: 3 }, { id: 'step-touch', sets: 3 }, { id: 'jumping-jack', sets: 3 }, { id: 'skater-hop', sets: 3 }, { id: 'mountain-climber', sets: 3 }, { id: 'jump-rope', sets: 2 }] },
+  ] },
+  { id: 'weights', icon: '🏋️', name: 'Tạ và máy: Đẩy, Kéo, Chân', desc: 'Bộ mặc định cho người có dàn tập đa năng hoặc tạ đơn.', routines: DEFAULT_ROUTINES },
+];
+
+// Khoảng tham chiếu khác theo giới (nữ). Luôn theo phiếu và kết luận của bác sĩ.
+const MARKER_F = { uric: { lo: 2.4, hi: 6.0 }, creat: { lo: 44, hi: 97 }, hgb: { lo: 115, hi: 150 }, rbc: { lo: 3.8, hi: 5.2 }, hct: { lo: 0.35, hi: 0.47 }, ggt: { hi: 36 }, alt: { hi: 33 }, ast: { hi: 32 }, hdl: { lo: 1.3 }, ferritin: { lo: 15, hi: 150 } };
+const MARKER_ONLY = { psa: 'm', ca153: 'f', ca125: 'f' };
+MARKERS.push(
+  { g: 'Tầm soát', k: 'ca153', n: 'CA 15-3', u: 'U/mL', lo: null, hi: 30 },
+  { g: 'Tầm soát', k: 'ca125', n: 'CA 125', u: 'U/mL', lo: null, hi: 35 },
+  { g: 'Khác', k: 'ferritin', n: 'Ferritin', u: 'ng/mL', lo: 30, hi: 400 },
+  { g: 'Khác', k: 'tsh', n: 'TSH (tuyến giáp)', u: 'mIU/L', lo: 0.4, hi: 4.0 },
+);

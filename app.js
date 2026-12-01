@@ -22,11 +22,11 @@ const defaults = () => ({
   profile: { name: '', sex: 'm', age: 30, height: 170, weight: 70, goalWeight: 0, goal: 'recomp', activity: 1.375, weeklyGoal: 3, rest: 90, accent: '#B7E21E', mode: 'auto', sleepGoal: 7.5, bedTarget: '23:00', noSugar: true },
   remind: { on: false, days: [1, 3, 5], time: '18:00' }, deload: { on: false, start: 0, last: 0, every: 6 }, customFoods: [],
   routines: JSON.parse(JSON.stringify(DEFAULT_ROUTINES)), customEx: [],
-  sessions: [], cardio: [], body: [], food: {}, water: {}, active: null, updated: 0, health: { records: [], imaging: [], notes: [], recheck: '' }, reportSeen: '', sleep: [], sleepNow: null, waterLog: {}, seeded: ['home', 'arms'], equip: { dbOpts: [5, 10, 15], dbBar: 0 },
+  sessions: [], cardio: [], body: [], food: {}, water: {}, active: null, updated: 0, health: { records: [], imaging: [], notes: [], recheck: '' }, reportSeen: '', onboarded: false, syncName: '', sleep: [], sleepNow: null, waterLog: {}, seeded: ['home', 'arms'], equip: { dbOpts: [5, 10, 15], dbBar: 0 },
 });
 let S = load(); migrate();
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { const b = defaults(); return { ...b, ...d, profile: { ...b.profile, ...d.profile }, remind: { ...b.remind, ...d.remind }, deload: { ...b.deload, ...d.deload }, health: { ...b.health, ...d.health }, seeded: d.seeded || [], equip: { ...b.equip, ...d.equip } }; } } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { const b = defaults(); return { ...b, ...d, profile: { ...b.profile, ...d.profile }, remind: { ...b.remind, ...d.remind }, deload: { ...b.deload, ...d.deload }, health: { ...b.health, ...d.health }, seeded: d.seeded || [], equip: { ...b.equip, ...d.equip }, onboarded: d.onboarded !== false }; } } catch (e) {}
   return defaults();
 }
 function migrate() {
@@ -126,6 +126,7 @@ const closeModal = () => { $('#modal').hidden = true; $('#modal').innerHTML = ''
 const head = (t, back) => `<div class="head">${back ? `<a class="back" href="${back}">‹</a>` : ''}<h1>${t}</h1></div>`;
 const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋️', 'Tập'], ['#/food', 'food', '🍚', 'Ăn uống'], ['#/progress', 'progress', '📈', 'Tiến độ'], ['#/profile', 'profile', '👤', 'Hồ sơ']];
 function drawNav(route) {
+  $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
   const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food' };
   const cur = map[key] || key;
@@ -179,6 +180,30 @@ function todayCard() {
   ${SY.token ? `<div class="sub" style="padding:8px 0">☁️ Đồng bộ GitHub: ${esc(SY.last ? 'lần cuối ' + new Date(SY.last).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'chưa đồng bộ')}</div>` : ''}</div>`;
 }
 
+/* ---------- Chào mừng người dùng mới ---------- */
+let WL = null;
+const wlDefaultPacks = sex => sex === 'f' ? ['home', 'yoga', 'cardio'] : ['weights'];
+function vWelcome() {
+  if (!WL) WL = { name: '', sex: 'f', age: 35, height: 160, weight: 55, goalWeight: 0, goal: 'recomp', activity: 1.375, weeklyGoal: 3, noSugar: false, packs: wlDefaultPacks('f'), touched: false };
+  const w = WL, f = (lb, k) => `<div><label>${lb}</label><input data-in="wl" data-f="${k}" inputmode="decimal" value="${esc(w[k] || '')}"></div>`;
+  return `<h1>Chào mừng đến FitTrack 👋</h1><div class="sub">Thiết lập nhanh một lần, mọi thứ đều chỉnh lại được sau. Dữ liệu của bạn nằm riêng trên thiết bị này, không lẫn với người khác.</div>
+  <h2>Về bạn</h2><div class="card"><label>Tên</label><input data-in="wl" data-f="name" data-s="1" value="${esc(w.name)}" placeholder="Tên của bạn">
+  <div class="grid2"><div><label>Giới tính</label><select data-in="wl" data-f="sex" data-s="1"><option value="f" ${w.sex === 'f' ? 'selected' : ''}>Nữ</option><option value="m" ${w.sex === 'm' ? 'selected' : ''}>Nam</option></select></div>${f('Tuổi', 'age')}</div>
+  <div class="grid3">${f('Cao (cm)', 'height')}${f('Nặng (kg)', 'weight')}${f('Mục tiêu (kg)', 'goalWeight')}</div>
+  <label>Mục tiêu chính</label><select data-in="wl" data-f="goal" data-s="1"><option value="recomp" ${w.goal === 'recomp' ? 'selected' : ''}>Săn chắc, tạo dáng (giảm mỡ và tăng cơ)</option><option value="giam-mo" ${w.goal === 'giam-mo' ? 'selected' : ''}>Giảm mỡ, giảm cân</option><option value="tang-co" ${w.goal === 'tang-co' ? 'selected' : ''}>Tăng cơ</option></select>
+  <label>Mức vận động hằng ngày</label><select data-in="wl" data-f="activity"><option value="1.2" ${w.activity == 1.2 ? 'selected' : ''}>Ít (ngồi nhiều)</option><option value="1.375" ${w.activity == 1.375 ? 'selected' : ''}>Nhẹ (tập 1–3 buổi/tuần)</option><option value="1.55" ${w.activity == 1.55 ? 'selected' : ''}>Vừa (3–5 buổi/tuần)</option><option value="1.725" ${w.activity == 1.725 ? 'selected' : ''}>Cao (tập mỗi ngày)</option></select>
+  <div class="grid2">${f('Số buổi tập mỗi tuần', 'weeklyGoal')}</div>
+  <label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:15px;color:var(--ink)"><input type="checkbox" style="width:auto" data-in="wl" data-f="noSugar" ${w.noSugar ? 'checked' : ''}> Tôi hầu như không uống đường</label></div>
+  <h2>Chương trình tập</h2><div class="sub">Chọn một hoặc nhiều. Bạn thêm hoặc bỏ sau trong tab Tập.</div>
+  ${PACKS.map(p => `<label class="card" style="display:flex;gap:12px;align-items:flex-start;margin:8px 0;cursor:pointer;font-size:15px;color:var(--ink)"><input type="checkbox" style="width:auto;margin-top:4px" data-in="wlpack" data-id="${p.id}" ${w.packs.includes(p.id) ? 'checked' : ''}><div><b>${p.icon} ${esc(p.name)}</b><div class="sub">${esc(p.desc)}</div><div class="sub">${p.routines.length} buổi tập</div></div></label>`).join('')}
+  <button class="btn pri block mt" data-a="wlDone">Bắt đầu</button>
+  <div class="sub mt">Sau đó bạn có thể nhập hồ sơ sức khoẻ riêng và bật đồng bộ giữa các máy trong mục Hồ sơ.</div>`;
+}
+function addPack(id) {
+  const p = PACKS.find(x => x.id === id); if (!p) return 0; let n = 0;
+  p.routines.forEach(r => { if (!S.routines.some(x => x.id === r.id)) { S.routines.push(JSON.parse(JSON.stringify(r))); n++; } }); return n;
+}
+
 /* ---------- Tập luyện ---------- */
 function vTrain() {
   const rs = S.routines.map(r => {
@@ -189,7 +214,7 @@ function vTrain() {
   const hist = [...S.sessions].reverse().slice(0, 8).map(s => `<div class="item"><div class="sp"><b>${esc(s.name)}</b><div class="sub">${fmtD(s.date)} ${new Date(s.date).toTimeString().slice(0, 5)} · ${Math.round(s.dur / 60)} phút · ${Math.round(s.vol)} kg tổng tạ${s.feel ? ' · ' + ['😫', '😐', '🙂', '💪'][s.feel - 1] : ''}</div>${s.note ? `<div class="sub">📝 ${esc(s.note)}</div>` : ''}<input type="datetime-local" class="tin" data-in="stime" data-id="${s.id}" value="${dtl(s.date)}" max="${dtl(Date.now())}" aria-label="Giờ bắt đầu"></div><button class="x" data-a="delSession" data-id="${s.id}" aria-label="Xoá">✕</button></div>`).join('');
   return `${head('Tập luyện')}${S.active ? `<div class="banner row"><span class="sp"><b>Đang tập: ${esc(S.active.name)}</b></span><a class="btn pri sm" href="#/workout">Tiếp tục</a></div>` : ''}
   <div class="sub">Tập lúc nào rảnh cũng được: app gợi ý buổi kế tiếp theo vòng Đẩy → Kéo → Chân.</div>${rs}
-  <a class="btn block mt" href="#/routine/new">+ Tạo buổi tập mới</a>
+  <a class="btn block mt" href="#/routine/new">+ Tạo buổi tập mới</a><button class="btn block mt" data-a="packOpen">📚 Thêm chương trình mẫu</button>
   <div class="grid2 mt"><a class="btn" href="#/cardio">🏃 Cardio / chạy bộ</a><a class="btn" href="#/exercises">📚 Thư viện bài</a></div>
   <h2>Lịch sử gần đây</h2><div class="card">${hist || '<div class="empty">Chưa có buổi tập nào.</div>'}</div>`;
 }
@@ -846,15 +871,17 @@ function vSleep() {
 
 /* ---------- Hồ sơ sức khoẻ ---------- */
 const mkOf = k => MARKERS.find(m => m.k === k);
-const hStatus = (m, v) => m.lo != null && v < m.lo ? 'L' : m.hi != null && v > m.hi ? 'H' : m.opt != null && v > m.opt ? 'N' : 'ok';
+const rangeOf = m => { const o = (S.profile.sex === 'f' && MARKER_F[m.k]) || {}; return { lo: o.lo !== undefined ? o.lo : m.lo, hi: o.hi !== undefined ? o.hi : m.hi, opt: m.opt }; };
+const mVisible = m => !MARKER_ONLY[m.k] || MARKER_ONLY[m.k] === (S.profile.sex === 'f' ? 'f' : 'm');
+const hStatus = (m, v) => { const r = rangeOf(m); return r.lo != null && v < r.lo ? 'L' : r.hi != null && v > r.hi ? 'H' : r.opt != null && v > r.opt ? 'N' : 'ok'; };
 function hLatest(k) {
   const rs = S.health.records.filter(r => r.v && r.v[k] != null).sort((a, b) => b.date - a.date);
   return rs.length ? { v: rs[0].v[k], date: rs[0].date, rid: rs[0].id, prev: rs[1] ? { v: rs[1].v[k], date: rs[1].date } : null } : null;
 }
 const hFlags = () => MARKERS.map(m => { const l = hLatest(m.k); return l ? { m, l, st: hStatus(m, l.v) } : null; }).filter(x => x && x.st !== 'ok');
 const fattyLiver = () => S.health.imaging.some(i => /gan nhiễm mỡ/i.test((i.conclusion || '') + ' ' + (i.title || '')));
-const uricHigh = () => { const l = hLatest('uric'); return !!l && l.v > mkOf('uric').hi; };
-const refTxt = m => m.lo != null && m.hi != null ? `${m.lo}–${m.hi}` : m.hi != null ? `≤ ${m.hi}` : `≥ ${m.lo}`;
+const uricHigh = () => { const l = hLatest('uric'); return !!l && l.v > rangeOf(mkOf('uric')).hi; };
+const refTxt = m => { const r = rangeOf(m); return r.lo != null && r.hi != null ? `${r.lo}–${r.hi}` : r.hi != null ? `≤ ${r.hi}` : `≥ ${r.lo}`; };
 const stInfo = { H: ['Cao', 'warn'], L: ['Thấp', 'warn'], N: ['Hơi cao', 'info'], ok: ['Bình thường', 'good'] };
 function healthHint() {
   const p = [];
@@ -881,7 +908,7 @@ function vHealth() {
   const lastDate = H.records.length ? Math.max(...H.records.map(r => r.date)) : 0;
   const ul = hLatest('uric'), tgl = hLatest('tg'), alt = hLatest('alt'), ast = hLatest('ast'), ggt = hLatest('ggt');
   const advice = [];
-  if (uric) advice.push(`<div class="ins warn"><b>⚠️ Acid uric cao: ${round(ul.v, 2)} mg/dL (≈ ${Math.round(ul.v * 59.48)} µmol/L, ngưỡng 3,4–7,0)</b>
+  if (uric) advice.push(`<div class="ins warn"><b>⚠️ Acid uric cao: ${round(ul.v, 2)} mg/dL (≈ ${Math.round(ul.v * 59.48)} µmol/L, ngưỡng ${refTxt(mkOf('uric'))})</b>
     <ul class="sub" style="margin:6px 0 0;padding-left:18px"><li><b>Uống nước:</b> khoảng 2–2,5 lít/ngày, chia đều, nhất là quanh buổi tập (trừ khi bác sĩ hạn chế).</li>
     <li><b>Hạn chế:</b> bia, rượu; nước ngọt, nước mía, nước ép nhiều đường; nội tạng, hải sản (tôm, cua, sò, mực), cá cơm, cá mòi; nước hầm xương và lẩu đậm; thịt đỏ nhiều.</li>
     <li><b>Ưu tiên:</b> rau, sữa và sữa chua ít béo, trứng, đậu hũ, ngũ cốc nguyên hạt; thịt gà hoặc heo nạc với lượng vừa.</li>
@@ -911,7 +938,7 @@ function vHealth() {
   const trend = withHist.length ? `<h2>Xu hướng theo thời gian</h2><div class="card"><select data-in="hMarker">${withHist.map(m => `<option value="${m.k}" ${m.k === hm ? 'selected' : ''}>${esc(m.n)}</option>`).join('')}</select><div class="mt">${lineChart(S.health.records.filter(r => r.v && r.v[hm] != null).sort((a, b) => a.date - b.date).map(r => ({ x: fmtD(r.date), y: r.v[hm] })))}</div></div>` : '';
   const img = [...H.imaging].sort((a, b) => b.date - a.date).map(i => `<div class="item"><div class="sp"><b>${esc(i.title)}</b> <span class="sub">${fmtD(i.date)}</span><div class="sub">${esc(i.conclusion)}</div></div><button class="x" data-a="iDel" data-id="${i.id}" aria-label="Xoá">✕</button></div>`).join('');
   const notes = H.notes.map(n => `<div class="item"><div class="sp">${esc(n.text)}<div class="sub">${fmtD(n.date)}</div></div><button class="x" data-a="nDel" data-id="${n.id}" aria-label="Xoá">✕</button></div>`).join('');
-  const opts = groups.map(g => `<optgroup label="${g}">${MARKERS.filter(m => m.g === g).map(m => `<option value="${m.k}">${esc(m.n)} (${esc(m.u)})</option>`).join('')}</optgroup>`).join('');
+  const opts = groups.map(g => `<optgroup label="${g}">${MARKERS.filter(m => m.g === g && mVisible(m)).map(m => `<option value="${m.k}">${esc(m.n)} (${esc(m.u)})</option>`).join('')}</optgroup>`).join('');
   return `${head('Sức khoẻ', '#/profile')}<div class="sub">${lastDate ? 'Đợt khám gần nhất: ' + new Date(lastDate).toLocaleDateString('vi-VN') : 'Chưa có dữ liệu. Nhập từ file hoặc thêm từng chỉ số bên dưới.'}</div>
   ${advice.length ? `<h2>Cần chú ý và gợi ý cho tập, ăn</h2>${advice.join('')}` : H.records.length ? '<div class="ins good"><b>✅ Các chỉ số đang trong giới hạn</b></div>' : ''}
   ${table}${trend}
@@ -1100,12 +1127,14 @@ function demoData() {
 /* ---------- Router ---------- */
 function render() {
   const route = location.hash.slice(1) || '/', [, a, b] = route.split('/');
+  if (!S.onboarded && a !== 'welcome') { location.replace('#/welcome'); return; }
+  if (S.onboarded && a === 'welcome') { location.replace('#/'); return; }
   let html;
   switch (a || '') {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'subs': html = vSubs(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'subs': html = vSubs(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1239,7 +1268,7 @@ const A = {
   },
   async syConnect() {
     const t = $('#sy-token').value.trim(); if (!t) return toast('Dán mã truy cập vào ô trên');
-    SY = { token: t }; saveSY(); SY.msg = 'Đang kết nối...'; rerender(); await syncNow(true); rerender();
+    SY = { token: t, gname: (($('#sy-name') || {}).value || '').trim() || undefined }; saveSY(); SY.msg = 'Đang kết nối...'; rerender(); await syncNow(true); rerender();
   },
   async syNow() { await syncNow(true); rerender(); },
   syOff() { if (confirm('Ngắt đồng bộ trên máy này? Dữ liệu trên máy vẫn giữ nguyên.')) { SY = {}; saveSY(); rerender(); } },
@@ -1285,6 +1314,14 @@ const A = {
     const ev = ['BEGIN:VEVENT', 'UID:fittrack-sleep@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT15M', 'RRULE:FREQ=DAILY', 'SUMMARY:Chuẩn bị đi ngủ 🌙', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Tắt màn hình, chuẩn bị đi ngủ', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//FitTrack VN//VI\r\n' + ev + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-nhac-ngu.ics'; a.click();
   },
+  wlDone() {
+    const w = WL; if (!w) return; if (!w.name.trim()) return toast('Nhập tên của bạn'); if (!(w.age > 0 && w.height > 0 && w.weight > 0)) return toast('Nhập tuổi, chiều cao và cân nặng');
+    S.profile = { ...S.profile, name: w.name.trim(), sex: w.sex, age: w.age, height: w.height, weight: w.weight, goalWeight: w.goalWeight || 0, goal: w.goal, activity: w.activity, weeklyGoal: Math.max(1, Math.round(w.weeklyGoal) || 3), noSugar: w.noSugar };
+    S.routines = []; (w.packs.length ? w.packs : ['weights']).forEach(addPack); S.seeded = ['home', 'arms']; S.syncName = 'FitTrack VN sync - ' + w.name.trim();
+    S.body.push({ id: uid(), date: Date.now(), weight: w.weight }); S.onboarded = true; WL = null; save(); location.hash = '#/'; toast('Chào ' + S.profile.name + '! Chúc bạn tập vui');
+  },
+  packOpen() { modal(`<div class="row"><h3 class="sp">Chương trình mẫu</h3><button class="btn sm" data-a="closeModal">Đóng</button></div>${PACKS.map(p => { const have = p.routines.filter(r => S.routines.some(x => x.id === r.id)).length; return `<div class="item"><div class="sp"><b>${p.icon} ${esc(p.name)}</b><div class="sub">${esc(p.desc)}</div><div class="sub">${have}/${p.routines.length} buổi đã có</div></div>${have === p.routines.length ? '<span class="chip good">Đã thêm</span>' : `<button class="btn pri sm" data-a="packAdd" data-id="${p.id}">Thêm</button>`}</div>`; }).join('')}`); },
+  packAdd(el) { const n = addPack(el.dataset.id); save(); closeModal(); toast(n ? `Đã thêm ${n} buổi tập` : 'Đã có sẵn'); rerender(); },
   wipe() { if (confirm('Xoá TOÀN BỘ dữ liệu? Không thể hoàn tác.' + (SY.token ? ' Dữ liệu đồng bộ trên GitHub cũng sẽ bị xoá.' : '')) && confirm('Chắc chắn chứ?')) { S = defaults(); save(); applyTheme(); stopRest(); try { idbDo('readwrite', s => s.clear()); } catch (e) {} rerender(); } },
 };
 document.addEventListener('click', e => {
@@ -1296,6 +1333,11 @@ function onInput(e, committed) {
   if (committed && (k === 'fq' || k === 'pq' || k === 'beerq')) return; // tránh vẽ lại danh sách giữa lúc đang chạm
   if (k === 'note') { S.active.note = el.value; save(); }
   else if (k === 'ws') { const s = S.active.exs[+el.dataset.i].sets[+el.dataset.j]; s[el.dataset.f] = el.value; save(); }
+  else if (k === 'wl') {
+    const f = el.dataset.f; if (!WL) return; WL[f] = el.type === 'checkbox' ? el.checked : el.dataset.s ? el.value : num(el.value);
+    if (committed && f === 'sex' && !WL.touched) { WL.packs = wlDefaultPacks(WL.sex); rerender(); }
+  }
+  else if (committed && k === 'wlpack') { if (!WL) return; WL.touched = true; WL.packs = el.checked ? [...new Set([...WL.packs, el.dataset.id])] : WL.packs.filter(x => x !== el.dataset.id); }
   else if (k === 'fm') fmUpdate(el.dataset.f);
   else if (k === 'rt') { curRoutine()[el.dataset.f] = el.value; save(); }
   else if (k === 'pq') { pickQ = el.value; $('#plist').innerHTML = pickList(allEx().filter(x => !pickQ || hitQ(x.name + ' ' + x.g, pickQ))); }
@@ -1343,7 +1385,7 @@ function onInput(e, committed) {
   else if (committed && k === 'progEx') { progEx = el.value; rerender(); }
   else if (committed && k === 'import') {
     const fl = el.files[0]; if (!fl) return; const r = new FileReader();
-    r.onload = () => { try { const d = JSON.parse(r.result); if (!d.profile || !d.sessions) throw 0; S = { ...defaults(), ...d, health: { ...defaults().health, ...d.health }, seeded: d.seeded || [] }; migrate(); save(); applyTheme(); toast('Đã nhập dữ liệu'); rerender(); } catch (x) { toast('File không hợp lệ'); } }; r.readAsText(fl);
+    r.onload = () => { try { const d = JSON.parse(r.result); if (!d.profile || !d.sessions) throw 0; S = { ...defaults(), ...d, health: { ...defaults().health, ...d.health }, seeded: d.seeded || [], onboarded: d.onboarded !== false }; migrate(); save(); applyTheme(); toast('Đã nhập dữ liệu'); rerender(); } catch (x) { toast('File không hợp lệ'); } }; r.readAsText(fl);
   }
 }
 document.addEventListener('input', e => onInput(e, false));
@@ -1351,8 +1393,9 @@ document.addEventListener('change', e => onInput(e, true));
 
 /* ---------- Đồng bộ qua GitHub Gist riêng tư ---------- */
 const SK = 'fittrack-sync-v1', GFILE = 'fittrack-data.json', GDESC = 'FitTrack VN sync';
+const gdesc = () => (SY && SY.gname) || S.syncName || GDESC;
 let SY = (() => { try { return JSON.parse(localStorage.getItem(SK)) || {}; } catch (e) { return {}; } })();
-const saveSY = () => { try { localStorage.setItem(SK, JSON.stringify({ token: SY.token, gistId: SY.gistId, last: SY.last })); } catch (e) {} };
+const saveSY = () => { try { localStorage.setItem(SK, JSON.stringify({ token: SY.token, gistId: SY.gistId, last: SY.last, gname: SY.gname })); } catch (e) {} };
 let syncing = false, pushT = null;
 function schedPush() { if (!SY.token) return; clearTimeout(pushT); pushT = setTimeout(() => syncNow(false), 4000); }
 const GH = async (path, opt = {}) => {
@@ -1365,8 +1408,8 @@ async function syncNow(manual) {
   if (!SY.token || syncing) return; syncing = true;
   try {
     if (!SY.gistId) {
-      const list = await GH('/gists?per_page=100'); const g = list.find(x => x.description === GDESC && x.files && x.files[GFILE]);
-      if (g) SY.gistId = g.id; else { const c = await GH('/gists', { method: 'POST', body: JSON.stringify({ description: GDESC, public: false, files: { [GFILE]: { content: payload() } } }) }); SY.gistId = c.id; SY.last = Date.now(); SY.msg = 'Đã tạo kho đồng bộ và tải dữ liệu lên'; saveSY(); return; }
+      const list = await GH('/gists?per_page=100'); const g = list.find(x => x.description === gdesc() && x.files && x.files[GFILE]);
+      if (g) SY.gistId = g.id; else { const c = await GH('/gists', { method: 'POST', body: JSON.stringify({ description: gdesc(), public: false, files: { [GFILE]: { content: payload() } } }) }); SY.gistId = c.id; SY.last = Date.now(); SY.msg = 'Đã tạo kho đồng bộ và tải dữ liệu lên'; saveSY(); return; }
       saveSY();
     }
     const g = await GH('/gists/' + SY.gistId), f = g.files && g.files[GFILE]; let remote = null;
@@ -1378,7 +1421,7 @@ async function syncNow(manual) {
       if (lu > (SY.last || 0) && !confirm('Cả hai máy đều có thay đổi mới.\n\nOK = dùng dữ liệu từ GitHub (bỏ thay đổi trên máy này)\nHuỷ = giữ dữ liệu máy này và ghi đè GitHub')) push = true; else pull = true;
     } else if (!remote || lu > ru) push = true;
     if (pull) {
-      const act = S.active; S = { ...defaults(), ...remote, profile: { ...defaults().profile, ...remote.profile }, remind: { ...defaults().remind, ...remote.remind }, deload: { ...defaults().deload, ...remote.deload }, health: { ...defaults().health, ...remote.health }, seeded: remote.seeded || [], active: act }; migrate();
+      const act = S.active; S = { ...defaults(), ...remote, profile: { ...defaults().profile, ...remote.profile }, remind: { ...defaults().remind, ...remote.remind }, deload: { ...defaults().deload, ...remote.deload }, health: { ...defaults().health, ...remote.health }, seeded: remote.seeded || [], onboarded: remote.onboarded !== false, active: act }; migrate();
       try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} applyTheme(); SY.msg = 'Đã tải dữ liệu mới từ GitHub';
       if (!/^#\/(workout|routine)/.test(location.hash) && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) render();
     } else if (push) {
@@ -1392,12 +1435,12 @@ async function syncNow(manual) {
 }
 const syMsg = () => (SY.msg || '') + (SY.last ? ' · lần cuối ' + new Date(SY.last).toLocaleString('vi-VN') : '');
 function syncCard() {
-  if (SY.token) return `<div class="card"><div class="row"><b class="sp">🟢 Đã bật đồng bộ</b></div><div class="sub" id="sy-status">${esc(syMsg())}</div>
+  if (SY.token) return `<div class="card"><div class="row"><b class="sp">🟢 Đã bật đồng bộ</b></div><div class="sub">Kho: ${esc(gdesc())}</div><div class="sub" id="sy-status">${esc(syMsg())}</div>
   <div class="grid2 mt"><button class="btn pri" data-a="syNow">Đồng bộ ngay</button><button class="btn danger" data-a="syOff">Ngắt kết nối</button></div>
   <div class="sub mt">Dữ liệu được lưu trong một Gist riêng tư của tài khoản GitHub của bạn. Ảnh tiến độ không được đồng bộ. Trên máy khác, dán cùng mã này để kết nối.</div></div>`;
   return `<div class="card"><div class="sub">Dùng chung dữ liệu giữa máy tính và điện thoại, miễn phí, lưu trong tài khoản GitHub của bạn.</div>
   <ol class="sub" style="padding-left:18px"><li>Mở <a href="https://github.com/settings/tokens/new?scopes=gist&description=FitTrack%20VN%20sync" target="_blank" rel="noopener" style="text-decoration:underline">trang tạo mã truy cập</a>, đăng nhập GitHub.</li><li>Giữ nguyên quyền <b>gist</b>, chọn hạn dùng (nên "No expiration"), kéo xuống bấm <b>Generate token</b>.</li><li>Sao chép mã (bắt đầu bằng <code>ghp_</code>) và dán vào ô dưới.</li></ol>
-  <input id="sy-token" type="password" placeholder="Dán mã ghp_..." autocomplete="off"><button class="btn pri block mt" data-a="syConnect">Kết nối và đồng bộ</button>
+  <label>Tên kho đồng bộ (mỗi người dùng một tên khác nhau)</label><input id="sy-name" value="${esc(S.syncName || GDESC)}"><label>Mã truy cập</label><input id="sy-token" type="password" placeholder="Dán mã ghp_..." autocomplete="off"><button class="btn pri block mt" data-a="syConnect">Kết nối và đồng bộ</button>
   <div class="sub mt" id="sy-status">${esc(SY.msg || '')}</div><div class="sub">Mã chỉ lưu trên máy này, không bao giờ nằm trong dữ liệu đồng bộ. Đừng chia sẻ mã cho người khác.</div></div>`;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(false); });
