@@ -595,3 +595,21 @@ MARKERS.push(
   { g: 'Khác', k: 'ferritin', n: 'Ferritin', u: 'ng/mL', lo: 30, hi: 400 },
   { g: 'Khác', k: 'tsh', n: 'TSH (tuyến giáp)', u: 'mIU/L', lo: 0.4, hi: 4.0 },
 );
+
+
+/* ===== Thành phần cơ thể: phân loại kiểu Zepp Life =====
+   edges: các mốc giữa các nhóm. edges_m: mặc định lấy từ thanh màu trong ảnh Zepp Life của người dùng nam (38 tuổi, 1/12/2026).
+   Zepp tính ngưỡng theo giới, tuổi, chiều cao; app cho chỉnh lại ngưỡng theo thanh màu của từng người. */
+const BAND_DEF = {
+  bmi:    { n: 'BMI', labels: ['Thấp', 'Tiêu chuẩn', 'Cao', 'Rất cao'], colors: ['#3B82F6', '#84CC16', '#F59E0B', '#EF4444'], good: [1], edges: [18.5, 25, 30] },
+  fat:    { n: 'Mỡ cơ thể (%)', labels: ['Rất thấp', 'Thấp', 'Tiêu chuẩn', 'Hơi cao', 'Cao'], colors: ['#1D4ED8', '#60A5FA', '#84CC16', '#F59E0B', '#EF4444'], good: [2], edges_m: [12, 18, 23, 28] },
+  water:  { n: 'Lượng nước (%)', labels: ['Không đủ', 'Tiêu chuẩn', 'Tốt'], colors: ['#EF4444', '#84CC16', '#3B82F6'], good: [1, 2], edges_m: [55, 65.1] },
+  visc:   { n: 'Mỡ nội tạng', labels: ['Tiêu chuẩn', 'Cao', 'Rất cao'], colors: ['#84CC16', '#F59E0B', '#EF4444'], good: [0], edges: [10, 15] },
+  bone:   { n: 'Khối lượng xương (kg)', labels: ['Không đủ', 'Bình thường', 'Tốt'], colors: ['#EF4444', '#84CC16', '#3B82F6'], good: [1, 2], edges_m: [2.9, 4.1] },
+  muscle: { n: 'Cơ bắp (kg)', labels: ['Thấp', 'Tiêu chuẩn', 'Tốt'], colors: ['#EF4444', '#84CC16', '#3B82F6'], good: [1, 2] },
+  prot:   { n: 'Protein (%)', labels: ['Thấp', 'Tiêu chuẩn', 'Tốt'], colors: ['#EF4444', '#84CC16', '#3B82F6'], good: [1, 2] },
+};
+const BC_FIELDS = [
+  ['fat', 'Mỡ cơ thể', '%', 3, 60], ['water', 'Lượng nước', '%', 30, 80], ['muscle', 'Cơ bắp', 'kg', 10, 100], ['bone', 'Khối lượng xương', 'kg', 0.5, 8],
+  ['prot', 'Protein', '%', 5, 40], ['visc', 'Mỡ nội tạng', '', 1, 59], ['bmr', 'Trao đổi chất cơ bản (BMR)', 'kcal', 500, 4000], ['bage', 'Tuổi cơ thể', 'tuổi', 10, 90], ['score', 'Điểm cơ thể', '', 0, 100],
+];

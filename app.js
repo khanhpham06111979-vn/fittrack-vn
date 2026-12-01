@@ -22,7 +22,7 @@ const defaults = () => ({
   profile: { name: '', sex: 'm', age: 30, height: 170, weight: 70, goalWeight: 0, goal: 'recomp', activity: 1.375, weeklyGoal: 3, rest: 90, accent: '#B7E21E', mode: 'auto', sleepGoal: 7.5, bedTarget: '23:00', noSugar: true },
   remind: { on: false, days: [1, 3, 5], time: '18:00' }, deload: { on: false, start: 0, last: 0, every: 6 }, customFoods: [],
   routines: JSON.parse(JSON.stringify(DEFAULT_ROUTINES)), customEx: [],
-  sessions: [], cardio: [], body: [], food: {}, water: {}, active: null, updated: 0, health: { records: [], imaging: [], notes: [], recheck: '' }, reportSeen: '', onboarded: false, syncName: '', sleep: [], sleepNow: null, waterLog: {}, seeded: ['home', 'arms'], equip: { dbOpts: [5, 10, 15], dbBar: 0 },
+  sessions: [], cardio: [], body: [], food: {}, water: {}, active: null, updated: 0, health: { records: [], imaging: [], notes: [], recheck: '' }, reportSeen: '', bands: {}, onboarded: false, syncName: '', sleep: [], sleepNow: null, waterLog: {}, seeded: ['home', 'arms'], equip: { dbOpts: [5, 10, 15], dbBar: 0 },
 });
 let S = load(); migrate();
 function load() {
@@ -42,12 +42,12 @@ const exOf = id => allEx().find(e => e.id === id) || { id, name: id, g: '', type
 /* ---------- Tính toán ---------- */
 function targets() {
   const p = S.profile, w = p.weight || 70;
-  const bmr = 10 * w + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161);
+  const mif = 10 * w + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161), sb = p.useScaleBmr ? latestBc('bmr') : null, bmr = sb && sb.v > 800 ? sb.v : mif;
   const tdee = bmr * p.activity;
   const adj = { 'giam-mo': -400, 'tang-co': 250, recomp: -150 }[p.goal] ?? 0;
   const kcal = Math.round(Math.max(bmr, tdee + adj) / 10) * 10;
   const protein = Math.round(w * (p.goal === 'giam-mo' ? 2.2 : 2));
-  return { bmr: Math.round(bmr), tdee: Math.round(tdee), kcal, protein, water: Math.round(w * 35 / 250) * 250 };
+  return { bmr: Math.round(bmr), mif: Math.round(mif), scaleBmr: sb ? Math.round(sb.v) : 0, tdee: Math.round(tdee), kcal, protein, water: Math.round(w * 35 / 250) * 250 };
 }
 const e1rm = (w, r) => w > 0 ? w * (1 + r / 30) : r;
 const lastWeight = () => { const b = [...S.body].filter(x => x.weight).sort((a, b) => a.date - b.date); return b.length ? b[b.length - 1].weight : S.profile.weight; };
@@ -441,14 +441,74 @@ function vCardio() {
 }
 
 /* ---------- Cơ thể ---------- */
+/* ---------- Thành phần cơ thể ---------- */
+function bandEdges(k) { const d = BAND_DEF[k]; if (!d) return null; const u = S.bands && S.bands[k]; if (u && u.length === d.labels.length - 1) return u; return d.edges || (S.profile.sex === 'm' && d.edges_m) || null; }
+function classify(k, v) { const d = BAND_DEF[k], e = bandEdges(k); if (!d || !e || !(v > 0)) return null; let i = 0; while (i < e.length && v >= e[i]) i++; return { idx: i, label: d.labels[i], color: d.colors[i], good: d.good.includes(i) }; }
+function latestBc(k, days = 120) { const r = S.body.filter(b => b[k] > 0 && b.date >= Date.now() - days * DAY).sort((a, b) => b.date - a.date)[0]; return r ? { v: r[k], date: r.date } : null; }
+const formulaBmr = () => { const p = S.profile; return Math.round(10 * (p.weight || 70) + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161)); };
+const hasBc = b => BC_FIELDS.some(f => b[f[0]] > 0);
+function bandBar(k, v) {
+  const d = BAND_DEF[k], e = bandEdges(k); if (!d || !e) return ''; const n = d.labels.length; let i = 0; while (i < e.length && v >= e[i]) i++;
+  const frac = i === 0 ? Math.max(0, Math.min(1, v / e[0])) : i === e.length ? Math.max(0, Math.min(1, (v - e[e.length - 1]) / (e[e.length - 1] * 0.25))) : (v - e[i - 1]) / (e[i] - e[i - 1]);
+  return `<div class="bandbar"><div class="bb-seg">${d.colors.map(c => `<i style="background:${c}"></i>`).join('')}</div><div class="bb-pin" style="left:${((i + frac) / n * 100).toFixed(1)}%"></div></div><div class="bb-lab">${d.labels.map((l, j) => `<span style="${j === i ? 'color:var(--ink);font-weight:700' : ''}">${esc(l)}</span>`).join('')}</div><div class="sub" style="text-align:center">Mốc: ${e.join(' · ')}</div>`;
+}
+function bcRow(k, name, val, unit, bandKey) {
+  const c = classify(bandKey || k, val), mf = 1;
+  return `<div class="item" style="display:block;padding:12px 0"><div class="row"><b class="sp">${esc(name)}</b><b>${round(val, k === 'bone' ? 2 : 1)}${unit ? ' ' + unit : ''}</b>${c ? `<span class="chip" style="background:color-mix(in srgb,${c.color} 22%,var(--card))">${esc(c.label)}</span>` : ''}</div>${c ? bandBar(bandKey || k, val) : ''}</div>`;
+}
+function bcDelta(days = 90) {
+  const recs = S.body.filter(b => b.weight && b.fat).sort((a, b) => a.date - b.date), L = recs[recs.length - 1]; if (!L) return null;
+  const F = recs.filter(b => b.date >= L.date - days * DAY)[0]; if (!F || F === L || L.date - F.date < 10 * DAY) return { L, F: null };
+  const fk = r => r.weight * r.fat / 100, dW = L.weight - F.weight, dF = fk(L) - fk(F); return { L, F, dW, dF, dL: dW - dF, days: Math.round((L.date - F.date) / DAY), fk };
+}
+function bcInsights() {
+  const I = [], D0 = bcDelta(90), sg = v => (v > 0 ? '+' : '') + round(v, 1); if (!D0) return I;
+  if (D0.F) { const { dW, dF, dL, days } = D0;
+    if (dW <= -0.5) { const share = dF / dW * 100; I.push({ lvl: share >= 70 ? 'good' : dL < -1.5 ? 'warn' : 'info', title: 'Giảm cân gồm mỡ hay nạc', body: `Trong ${days} ngày: cân ${sg(dW)} kg, trong đó mỡ ${sg(dF)} kg và nạc ${sg(dL)} kg (mỡ chiếm ${Math.round(share)}% mức giảm). ${share >= 70 ? 'Phần lớn là mỡ, đúng hướng.' : 'Mất khá nhiều nạc: hãy đủ đạm, giữ tạ nặng dần và đừng ăn quá ít.'} Cân điện trở có sai số, nên nhìn xu hướng qua nhiều lần đo.` }); }
+    else if (dW >= 0.5) I.push({ lvl: dF > dL ? 'warn' : 'good', title: 'Tăng cân gồm mỡ hay nạc', body: `Trong ${days} ngày: cân ${sg(dW)} kg, gồm mỡ ${sg(dF)} kg và nạc ${sg(dL)} kg. ${dF > dL ? 'Phần lớn là mỡ: xem lại calo dư.' : 'Phần lớn là nạc, phù hợp mục tiêu tăng cơ.'}` });
+    else if (dF <= -0.3 && dL >= 0.3) I.push({ lvl: 'good', title: 'Tái cấu trúc cơ thể (recomp)', body: `Cân gần như giữ nguyên nhưng mỡ ${sg(dF)} kg, nạc ${sg(dL)} kg trong ${days} ngày. Đây là kết quả tốt khi vừa giảm mỡ vừa tăng cơ.` });
+    else I.push({ lvl: 'info', title: 'Thành phần cơ thể ổn định', body: `Trong ${days} ngày: cân ${sg(dW)} kg, mỡ ${sg(dF)} kg, nạc ${sg(dL)} kg.` });
+  } else I.push({ lvl: 'info', title: 'Cần thêm lần đo để so sánh mỡ và nạc', body: 'Đo thêm sau ít nhất 10 ngày, cùng điều kiện (buổi sáng, trước khi ăn, sau khi đi vệ sinh) để phân biệt mỡ và nạc.' });
+  const vs = latestBc('visc'); if (vs) { const c = classify('visc', vs.v), e = bandEdges('visc'); if (c && c.idx >= 1) I.push({ lvl: 'warn', title: 'Mỡ nội tạng ' + c.label.toLowerCase(), body: `Mức ${vs.v} (tiêu chuẩn dưới ${e[0]}).${fattyLiver() ? ' Bạn có gan nhiễm mỡ nên mục tiêu này rất quan trọng: giảm cân từ từ, tập đều, hạn chế rượu bia và đường.' : ' Giảm cân từ từ và tập đều giúp mỡ nội tạng giảm trước.'}` }); else if (c) I.push({ lvl: 'good', title: 'Mỡ nội tạng trong mức tiêu chuẩn', body: `Mức ${vs.v}, dưới mốc ${e[0]}.` }); }
+  const wt = latestBc('water'); if (wt) { const c = classify('water', wt.v); if (c && c.idx === 0) I.push({ lvl: 'info', title: 'Tỷ lệ nước thấp', body: `${wt.v}% thấp hơn mốc tiêu chuẩn. Đo ngay sau tập, tắm hoặc khi thiếu nước sẽ cho số thấp giả. Hãy đo buổi sáng, uống đủ nước và so sánh theo xu hướng.` }); }
+  const ms = S.body.filter(b => b.muscle > 0 && b.date >= Date.now() - 90 * DAY).sort((a, b) => a.date - b.date); if (ms.length >= 2 && ms[ms.length - 1].date - ms[0].date >= 10 * DAY) { const d = ms[ms.length - 1].muscle - ms[0].muscle; if (d <= -1) I.push({ lvl: 'warn', title: 'Khối lượng cơ giảm', body: `Cơ ${sg(d)} kg so với lần đo đầu. Hãy đủ đạm (khoảng ${targets().protein}g/ngày), tập kháng lực đều và không ăn thiếu calo quá nhiều.` }); else if (d >= 0.5) I.push({ lvl: 'good', title: 'Khối lượng cơ tăng', body: `Cơ ${sg(d)} kg so với lần đo đầu.` }); }
+  const br = latestBc('bmr'); if (br) I.push({ lvl: 'info', title: 'BMR của cân và của công thức', body: `Cân báo ${Math.round(br.v)} kcal, công thức Mifflin theo hồ sơ cho ${formulaBmr()} kcal. Cả hai là ước tính. Bật "Dùng BMR từ cân" trong Hồ sơ nếu bạn muốn app tính mục tiêu calo theo số của cân.` });
+  return I;
+}
+function vBcLatest() {
+  const L = S.body.filter(hasBc).sort((a, b) => b.date - a.date)[0]; if (!L) return '<div class="empty">Chưa có số đo thành phần cơ thể. Nhập các chỉ số từ cân Xiaomi/Zepp ở khung phía trên.</div>';
+  const h = (S.profile.height || 170) / 100, w = L.weight || lastWeight(), bmi = w / (h * h), rows = [];
+  rows.push(bcRow('bmi', 'BMI', bmi, ''));
+  BC_FIELDS.forEach(([k, n, u]) => { if (!(L[k] > 0)) return; if (k === 'bmr') { const std = S.bands && S.bands.bmrStd; rows.push(`<div class="item" style="padding:12px 0"><div class="sp"><b>${n}</b><div class="sub">${std ? (L.bmr >= std ? 'Đạt mức chuẩn' : 'Chưa đạt mức chuẩn') + ' ' + std + ' kcal (theo Zepp)' : 'Công thức Mifflin: ' + formulaBmr() + ' kcal'}</div></div><b>${Math.round(L.bmr)} kcal</b>${std ? `<span class="chip" style="background:color-mix(in srgb,${L.bmr >= std ? '#84CC16' : '#EF4444'} 22%,var(--card))">${L.bmr >= std ? 'Đạt' : 'Chưa đạt'}</span>` : ''}</div>`); return; }
+    if (k === 'bage') { const d = L.bage - (S.profile.age || L.bage); rows.push(`<div class="item" style="padding:12px 0"><div class="sp"><b>${n}</b><div class="sub">${d < 0 ? 'Trẻ hơn tuổi thật ' + (-d) + ' tuổi' : d > 0 ? 'Già hơn tuổi thật ' + d + ' tuổi' : 'Bằng tuổi thật'} (tuổi trong Hồ sơ: ${S.profile.age})</div></div><b>${L.bage} tuổi</b></div>`); return; }
+    if (k === 'score') { rows.push(`<div class="item" style="padding:12px 0"><b class="sp">${n}</b><b>${L.score}/100</b></div>`); return; }
+    rows.push(bcRow(k, n, L[k], u)); });
+  if (L.weight && L.fat) { const fk = L.weight * L.fat / 100; rows.push(`<div class="item" style="padding:12px 0"><div class="sp"><b>Khối lượng mỡ và nạc</b><div class="sub">Tính từ cân nặng và % mỡ</div></div><div style="text-align:right"><b>${round(fk, 1)} kg mỡ</b><div class="sub">${round(L.weight - fk, 1)} kg nạc</div></div></div>`); }
+  return `<div class="sub">Lần đo gần nhất: ${new Date(L.date).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</div>${rows.join('')}<button class="btn sm mt" data-a="bandEdit">⚙️ Chỉnh ngưỡng phân loại</button><div class="sub mt">Ngưỡng ban đầu lấy từ thanh màu trong Zepp Life${S.profile.sex === 'm' ? '' : ' (chỉ BMI và mỡ nội tạng có sẵn; các ngưỡng khác bạn nhập theo thanh màu của bạn)'}. Zepp tính ngưỡng theo giới, tuổi, chiều cao nên hãy chỉnh khi cần.</div>`;
+}
+function vBcAnalysis() {
+  const D0 = bcDelta(90); if (!D0) return ''; const ins = bcInsights().map(x => `<div class="ins ${x.lvl}"><b>${{ warn: '⚠️', good: '✅', info: '💡' }[x.lvl]} ${esc(x.title)}</b><div class="sub">${esc(x.body)}</div></div>`).join('');
+  const stats = D0.F ? `<div class="grid3"><div class="stat"><b>${(D0.dW > 0 ? '+' : '') + round(D0.dW, 1)}</b><span>Cân (kg)</span></div><div class="stat"><b>${(D0.dF > 0 ? '+' : '') + round(D0.dF, 1)}</b><span>Mỡ (kg)</span></div><div class="stat"><b>${(D0.dL > 0 ? '+' : '') + round(D0.dL, 1)}</b><span>Nạc (kg)</span></div></div><div class="sub mt">So lần đo ${fmtD(D0.F.date)} với ${fmtD(D0.L.date)} (${D0.days} ngày).</div>` : '';
+  return `<h2>Phân tích mỡ và nạc</h2>${stats}${ins}`;
+}
+function vBodyTrend() {
+  const ms = [['fat', 'Mỡ cơ thể (%)'], ['muscle', 'Cơ bắp (kg)'], ['water', 'Lượng nước (%)'], ['visc', 'Mỡ nội tạng'], ['bone', 'Xương (kg)'], ['bmr', 'BMR (kcal)'], ['bage', 'Tuổi cơ thể'], ['score', 'Điểm cơ thể']].filter(m => S.body.filter(b => b[m[0]] > 0).length >= 2);
+  if (!ms.length) return ''; const cur = window.__bm && ms.find(m => m[0] === window.__bm) ? window.__bm : ms[0][0];
+  return `<h2>Xu hướng thành phần cơ thể</h2><div class="card"><select data-in="bcMetric">${ms.map(m => `<option value="${m[0]}" ${m[0] === cur ? 'selected' : ''}>${m[1]}</option>`).join('')}</select><div class="mt">${lineChart(S.body.filter(b => b[cur] > 0).sort((a, b) => a.date - b.date).map(b => ({ x: fmtD(b.date), y: b[cur] })))}</div></div>`;
+}
 function vBody() {
   const b = [...S.body].sort((a, c) => a.date - c.date), p = S.profile, w = lastWeight(), bmi = w / ((p.height / 100) ** 2);
   const wpts = b.filter(x => x.weight).map(x => ({ x: fmtD(x.date), y: x.weight })), cur = wpts.length ? wpts[wpts.length - 1].y : null;
-  const gw = p.goalWeight; const rem = gw && cur ? round(cur - gw, 1) : null;
-  const list = [...b].reverse().slice(0, 15).map(x => `<div class="item"><div class="sp"><b>${x.weight ? x.weight + ' kg' : '—'}</b> <span class="sub">${fmtD(x.date)}</span><div class="sub">${x.waist ? 'Eo ' + x.waist + ' cm' : ''}${x.waist && x.fat ? ' · ' : ''}${x.fat ? 'Mỡ ' + x.fat + '%' : ''}</div></div><button class="x" data-a="delBody" data-id="${x.id}">✕</button></div>`).join('');
-  return `${head('Cơ thể', '#/progress')}<div class="grid3"><div class="stat"><b>${cur || '—'}</b><span>Cân (kg)</span></div><div class="stat"><b>${round(bmi, 1)}</b><span>BMI</span></div><div class="stat"><b>${rem === null ? '—' : (rem > 0 ? rem : 0)}</b><span>kg tới mục tiêu</span></div></div>
-  <div class="card"><div class="grid3"><div><label>Cân nặng (kg)</label><input id="b-w" inputmode="decimal"></div><div><label>Vòng eo (cm)</label><input id="b-waist" inputmode="decimal"></div><div><label>% mỡ (nếu biết)</label><input id="b-fat" inputmode="decimal"></div></div>
-  <button class="btn pri block mt" data-a="addBody">Lưu số đo</button><div class="sub mt">Giảm mỡ: vòng eo giảm trong khi sức mạnh giữ nguyên nghĩa là bạn đang mất mỡ, không mất cơ.</div></div>
+  const gw = p.goalWeight, rem = gw && cur ? round(cur - gw, 1) : null;
+  const tags = x => [x.fat ? 'Mỡ ' + x.fat + '%' : '', x.muscle ? 'Cơ ' + x.muscle + ' kg' : '', x.water ? 'Nước ' + x.water + '%' : '', x.visc ? 'MNT ' + x.visc : '', x.bmr ? 'BMR ' + Math.round(x.bmr) : ''].filter(Boolean).join(' · ');
+  const list = [...b].reverse().slice(0, 15).map(x => `<div class="item"><div class="sp"><b>${x.weight ? x.weight + ' kg' : '—'}</b> <span class="sub">${fmtD(x.date)} ${new Date(x.date).toTimeString().slice(0, 5)}</span><div class="sub">${[x.waist ? 'Eo ' + x.waist + ' cm' : '', tags(x)].filter(Boolean).join(' · ')}</div></div><button class="x" data-a="delBody" data-id="${x.id}">✕</button></div>`).join('');
+  const inp = ([k, n, u]) => `<div><label>${n}${u ? ' (' + u + ')' : ''}</label><input id="b-${k}" inputmode="decimal"></div>`;
+  return `${head('Cơ thể', '#/progress')}<div class="grid3"><div class="stat"><b>${cur || '—'}</b><span>Cân (kg)</span></div><div class="stat"><b>${round(bmi, 1)}</b><span>BMI (chiều cao ${p.height} cm)</span></div><div class="stat"><b>${rem === null ? '—' : (rem > 0 ? rem : 0)}</b><span>kg tới mục tiêu</span></div></div>
+  <div class="card"><div class="grid2"><div><label>Cân nặng (kg)</label><input id="b-w" inputmode="decimal"></div><div><label>Vòng eo (cm)</label><input id="b-waist" inputmode="decimal"></div></div>
+  <details class="mt" open><summary class="sub" style="cursor:pointer">Thành phần cơ thể (từ cân Xiaomi, Zepp Life)</summary><div class="grid2">${BC_FIELDS.map(inp).join('')}</div></details>
+  <label>Thời điểm đo</label><input id="b-date" type="datetime-local" value="${dtl(Date.now())}" max="${dtl(Date.now())}">
+  <button class="btn pri block mt" data-a="addBody">Lưu số đo</button><div class="sub mt">Nhập đúng số Zepp báo. Muốn nhập lần đo cũ, đổi thời điểm đo. Để so sánh đúng, hãy đo cùng điều kiện: buổi sáng, trước khi ăn, sau khi đi vệ sinh.</div></div>
+  <h2>Phân tích thành phần cơ thể</h2><div class="card">${vBcLatest()}</div>${vBcAnalysis()}${vBodyTrend()}
   <h2>Cân nặng</h2><div class="card">${lineChart(wpts)}</div><h2>Lịch sử</h2><div class="card">${list || '<div class="empty">Chưa có số đo nào.</div>'}</div>${vBodyPhotos()}`;
 }
 
@@ -678,6 +738,7 @@ function vInsights() {
       else add('info', 'Cân nặng chưa tăng', `Xu hướng ${rate}. Muốn tăng cơ cần dư khoảng 200–300 kcal/ngày.`);
     } else add(Math.abs(pct) <= 0.5 ? 'good' : 'info', 'Xu hướng cân nặng (recomp)', `${rate}. Với giảm mỡ và tăng cơ đồng thời, cân đi ngang hoặc thay đổi nhẹ là bình thường, hãy theo dõi vòng eo và sức mạnh.`);
   } else add('info', 'Chưa đủ số đo cân', `Cần ít nhất 3 lần cân cách nhau từ 7 ngày để tính xu hướng (hiện ${wpts.length}). Nên cân cùng giờ mỗi sáng, 2–3 lần/tuần.`);
+  bcInsights().slice(0, 3).forEach(x => add(x.lvl, x.title, x.body));
   const wa = S.body.filter(b => b.waist && b.date >= now - 56 * DAY).sort((a, b) => a.date - b.date);
   if (wa.length >= 2 && wa[wa.length - 1].date - wa[0].date >= 7 * DAY) {
     const d = round(wa[wa.length - 1].waist - wa[0].waist, 1);
@@ -906,7 +967,7 @@ async function loadDocs() {
 function vHealth() {
   const H = S.health, fl = hFlags(), uric = uricHigh(), fat = fattyLiver(), w = lastWeight();
   const lastDate = H.records.length ? Math.max(...H.records.map(r => r.date)) : 0;
-  const ul = hLatest('uric'), tgl = hLatest('tg'), alt = hLatest('alt'), ast = hLatest('ast'), ggt = hLatest('ggt');
+  const vsc = latestBc('visc'), ul = hLatest('uric'), tgl = hLatest('tg'), alt = hLatest('alt'), ast = hLatest('ast'), ggt = hLatest('ggt');
   const advice = [];
   if (uric) advice.push(`<div class="ins warn"><b>⚠️ Acid uric cao: ${round(ul.v, 2)} mg/dL (≈ ${Math.round(ul.v * 59.48)} µmol/L, ngưỡng ${refTxt(mkOf('uric'))})</b>
     <ul class="sub" style="margin:6px 0 0;padding-left:18px"><li><b>Uống nước:</b> khoảng 2–2,5 lít/ngày, chia đều, nhất là quanh buổi tập (trừ khi bác sĩ hạn chế).</li>
@@ -918,6 +979,7 @@ function vHealth() {
     <li><b>Theo dõi:</b> hỏi bác sĩ về thời điểm xét nghiệm lại và có cần dùng thuốc hay không.</li></ul></div>`);
   if (fat) advice.push(`<div class="ins warn"><b>⚠️ Gan nhiễm mỡ độ I (siêu âm)</b>
     <ul class="sub" style="margin:6px 0 0;padding-left:18px"><li><b>Cân nặng:</b> giảm khoảng 5–10% (${round(w * .05, 1)}–${round(w * .1, 1)} kg từ ${round(w, 1)} kg) trong vài tháng thường cải thiện rõ. Ăn đúng và tập đều là hướng chính.</li>
+    ${vsc ? `<li><b>Mỡ nội tạng (từ cân):</b> hiện ${vsc.v}${classify('visc', vsc.v) ? ' (' + classify('visc', vsc.v).label.toLowerCase() + ')' : ''}. Đây là chỉ số nên theo dõi cùng gan nhiễm mỡ; xem mục Cơ thể.</li>` : ''}
     <li><b>Ăn:</b> giảm đường, nước ngọt, bánh kẹo, đồ chiên rán; hạn chế rượu bia, tốt nhất là tránh.</li>
     <li><b>Tập:</b> kết hợp tạ và cardio vừa sức, tổng khoảng 150 phút/tuần trở lên đều có lợi.</li>
     <li><b>Men gan hiện tại:</b> ${[alt && `ALT ${round(alt.v, 1)}`, ast && `AST ${round(ast.v, 1)}`, ggt && `GGT ${round(ggt.v, 1)}`].filter(Boolean).join(', ') || 'chưa có dữ liệu'}${alt && ast && ggt ? ' (đều trong giới hạn theo phiếu).' : '.'}</li>
@@ -988,6 +1050,7 @@ function reportData(ws) {
   const ents = D.days.flatMap(d => foodOf(d.k)); D.badFoods = ents.filter(f => f.pur || f.alc);
   const bw = S.body.filter(b => b.weight && inW(b.date)).sort((a, b) => a.date - b.date), pbw = S.body.filter(b => b.weight && inW(b.date, pws, ws));
   D.bw = bw; D.wavg = bw.length ? avgOf(bw.map(b => b.weight)) : 0; D.pwavg = pbw.length ? avgOf(pbw.map(b => b.weight)) : 0;
+  const bcs = S.body.filter(b => b.fat && b.weight && b.date < we).sort((a, b) => a.date - b.date); D.bcNow = bcs.length && inW(bcs[bcs.length - 1].date) ? bcs[bcs.length - 1] : null; D.bcPrev = bcs.filter(b => b.date < ws).pop() || null;
   const wa = S.body.filter(b => b.waist && b.date < we).sort((a, b) => a.date - b.date); D.waist = wa.length ? wa[wa.length - 1] : null; D.pwaist = wa.filter(b => b.date < ws).pop() || null;
   const sl = S.sleep.filter(x => inW(x.wake)), psl = S.sleep.filter(x => inW(x.wake, pws, ws));
   D.slN = sl.length; D.slAvg = sl.length ? avgOf(sl.map(slDur)) : 0; D.pSlAvg = psl.length ? avgOf(psl.map(slDur)) : 0;
@@ -1006,6 +1069,8 @@ function reportData(ws) {
   if (D.kHit !== null && D.kHit >= .7) good.push(`Calo sát mục tiêu ở ${Math.round(D.kHit * 100)}% số ngày ghi đủ.`);
   if (D.pHit !== null && D.pHit >= .7) good.push(`Đủ đạm ở ${Math.round(D.pHit * 100)}% số ngày.`);
   if (D.pvol > 0 && D.vol > D.pvol * 1.05) good.push(`Khối lượng tạ tăng ${Math.round((D.vol / D.pvol - 1) * 100)}% so với tuần trước.`);
+  if (D.bcNow && D.bcPrev) { const df = D.bcNow.fat - D.bcPrev.fat, dm = (D.bcNow.muscle || 0) && (D.bcPrev.muscle || 0) ? D.bcNow.muscle - D.bcPrev.muscle : 0;
+    if (df <= -0.5 && dm > -0.5) good.push(`Mỡ cơ thể giảm ${round(-df, 1)} điểm % (còn ${D.bcNow.fat}%), cơ giữ ổn.`); else if (dm <= -1) { bad.push(`Cơ giảm ${round(-dm, 1)} kg so với lần đo trước.`); next.push('Giữ đủ đạm và tạ nặng dần, tránh ăn thiếu calo quá nhiều để không mất cơ.'); } else if (df >= 1) bad.push(`Mỡ cơ thể tăng ${round(df, 1)} điểm % so với lần đo trước.`); }
   if (D.units > 0 && (fattyLiver() || uricHigh())) { bad.push(`Có ${D.ethDays} ngày uống rượu bia (${round(D.units, 1)} đơn vị cồn). Bạn có gan nhiễm mỡ hoặc acid uric cao nên tốt nhất tránh.`); next.push('Bỏ rượu bia tuần tới (gan nhiễm mỡ, acid uric cao); nếu khó, hãy hỏi bác sĩ.'); } else if (D.units > 14) bad.push(`Rượu bia ${round(D.units, 1)} đơn vị cồn, vượt mức tham khảo 14 đơn vị/tuần.`);
   if (D.cafOver >= 2) bad.push(`${D.cafOver} ngày caffeine vượt 400 mg (TB ${Math.round(D.cafAvg)} mg/ngày).`);
   if (D.cafPm >= 3) { bad.push(`${D.cafPm} ngày uống caffeine sau 14h, dễ làm khó ngủ.`); next.push('Dồn cà phê, trà, nước tăng lực sang trước 14h.'); }
@@ -1059,6 +1124,7 @@ function vReport(key) {
   fl.forEach(x => hl.push(`${x.m.n} ${round(x.l.v, 2)} ${x.m.u} (${stInfo[x.st][0].toLowerCase()})`)); if (fattyLiver()) hl.push('Gan nhiễm mỡ độ I (siêu âm)');
   const health = S.health.records.length || S.health.imaging.length ? `${hl.length ? `<div>${hl.map(h => `<span class="chip warn">${esc(h)}</span>`).join(' ')}</div>` : '<span class="chip good">Chỉ số trong giới hạn</span>'}
     ${uricHigh() ? `<div class="sub mt">Acid uric cao: tuần này ${D.badFoods.length ? D.badFoods.length + ' lần ghi món/đồ uống cần hạn chế' : 'không ghi món cần hạn chế'}; nước ${D.wDays ? 'TB ' + Math.round(D.aw) + ' ml/ngày' : 'chưa ghi'} (mục tiêu 2000–2500 ml).</div>` : ''}${fattyLiver() ? `<div class="sub">Gan nhiễm mỡ: cân nặng tuần này ${D.bw.length ? 'TB ' + round(D.wavg, 1) + ' kg' : 'chưa ghi'}. Mục tiêu giảm 5–10% cân nặng.</div>` : ''}<a class="btn sm mt" href="#/health">Xem hồ sơ sức khoẻ</a>` : '<div class="sub">Chưa có hồ sơ sức khoẻ. <a href="#/health" style="text-decoration:underline">Thêm tại đây</a>.</div>';
+  const bcCard = D.bcNow ? `<div class="grid2 mt">${stat(D.bcNow.fat + '%', 'Mỡ cơ thể' + (D.bcPrev ? ' (' + (D.bcNow.fat - D.bcPrev.fat >= 0 ? '+' : '') + round(D.bcNow.fat - D.bcPrev.fat, 1) + ')' : ''))}${stat(D.bcNow.muscle ? D.bcNow.muscle + ' kg' : '—', 'Cơ bắp' + (D.bcPrev && D.bcPrev.muscle && D.bcNow.muscle ? ' (' + (D.bcNow.muscle - D.bcPrev.muscle >= 0 ? '+' : '') + round(D.bcNow.muscle - D.bcPrev.muscle, 1) + ')' : ''))}${stat(D.bcNow.water ? D.bcNow.water + '%' : '—', 'Lượng nước')}${stat(D.bcNow.visc || '—', 'Mỡ nội tạng')}</div>` : '';
   const sleepB = D.slN ? `<div class="grid2">${stat(durStr(D.slAvg), 'Ngủ TB (mục tiêu ' + durStr(slGoal()) + ')')}${stat(D.slN + '/7', 'Đêm có ghi')}${stat(hmStr(D.slBed), 'Giờ đi ngủ TB')}${stat(hmStr(D.slWake), 'Giờ dậy TB')}</div><div class="sub mt">${D.pSlAvg ? 'Tuần trước ' + durStr(D.pSlAvg) + ' (' + (D.slAvg >= D.pSlAvg ? '▲ ' : '▼ ') + durStr(Math.abs(D.slAvg - D.pSlAvg)) + '). ' : ''}Độ lệch giờ đi ngủ ±${Math.round(D.slSd)} phút.</div><a class="btn sm mt" href="#/sleep">Xem phân tích giấc ngủ</a>` : '<div class="empty">Chưa ghi giấc ngủ tuần này. <a href="#/sleep" style="text-decoration:underline">Ghi ngay</a>.</div>';
   const insl = (arr, lvl, ic) => arr.map(t => `<div class="ins ${lvl}"><div class="sub">${ic} ${esc(t)}</div></div>`).join('');
   return `${head('Báo cáo tuần', '#/progress')}${nav}
@@ -1067,7 +1133,7 @@ function vReport(key) {
   ${D.good.length || D.bad.length ? `<h2>Nhận định</h2>${insl(D.good, 'good', '✅')}${insl(D.bad, 'warn', '⚠️')}` : ''}
   <h2>Tập luyện</h2><div class="card">${train}</div>
   <h2>Ăn uống</h2><div class="card">${food}</div>
-  <h2>Cơ thể</h2><div class="card">${body}</div>
+  <h2>Cơ thể</h2><div class="card">${body}${bcCard}</div>
   <h2>Giấc ngủ</h2><div class="card">${sleepB}</div>
   <h2>Caffeine và rượu bia</h2><div class="card">${D.cafDays || D.units ? `<div class="grid2">${stat(D.cafDays ? Math.round(D.cafAvg) + ' mg' : '—', 'Caffeine TB/ngày có uống')}${stat(D.cafPm + '', 'Ngày caffeine sau 14h')}${stat(round(D.units, 1) + '', 'Đơn vị cồn tuần này')}${stat(D.ethDays + '', 'Ngày uống rượu bia')}</div>` : '<div class="empty">Chưa ghi caffeine hoặc rượu bia tuần này.</div>'}<a class="btn sm mt" href="#/subs">Xem chi tiết</a></div>
   <h2>Sức khoẻ</h2><div class="card">${health}</div>
@@ -1094,7 +1160,7 @@ function vProfile() {
   <label>Mức vận động hằng ngày</label><select data-in="pf" data-f="activity"><option value="1.2" ${p.activity == 1.2 ? 'selected' : ''}>Ít (ngồi nhiều)</option><option value="1.375" ${p.activity == 1.375 ? 'selected' : ''}>Nhẹ (tập 1–3 buổi/tuần)</option><option value="1.55" ${p.activity == 1.55 ? 'selected' : ''}>Vừa (3–5 buổi/tuần)</option><option value="1.725" ${p.activity == 1.725 ? 'selected' : ''}>Cao (tập mỗi ngày)</option></select>
   <div class="grid2">${f('Mục tiêu buổi tạ/tuần', 'weeklyGoal')}${f('Nghỉ giữa set (giây)', 'rest')}</div></div>
   <h2>Mục tiêu hằng ngày (tự tính)</h2><div class="grid2"><div class="stat"><b id="tg-k">${t.kcal}</b><span>kcal/ngày (TDEE <span id="tg-t">${t.tdee}</span>)</span></div><div class="stat"><b id="tg-p">${t.protein}g</b><span>đạm/ngày</span></div></div>
-  <div class="sub mt">Công thức Mifflin-St Jeor, chỉ mang tính tham khảo. Điều chỉnh theo cân nặng thực tế sau 2–3 tuần.</div>
+  ${(() => { const t = targets(), sb = latestBc('bmr'); return sb ? `<label style="display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--ink)"><input type="checkbox" style="width:auto" data-in="scaleBmr" ${p.useScaleBmr ? 'checked' : ''}> Dùng BMR từ cân (${Math.round(sb.v)} kcal) thay cho công thức (${formulaBmr()} kcal)</label>` : ''; })()}<div class="sub mt">Công thức Mifflin-St Jeor, chỉ mang tính tham khảo. Điều chỉnh theo cân nặng thực tế sau 2–3 tuần.</div>
   <h2>Thói quen ăn uống</h2><div class="card"><label style="display:flex;gap:10px;align-items:center;margin:0;font-size:15px;color:var(--ink)"><input type="checkbox" style="width:auto" data-in="noSugar" ${p.noSugar ? 'checked' : ''}> Tôi hầu như không uống đường</label><div class="sub mt">Khi bật, nhóm Đồ uống xếp loại không đường lên đầu, và app nhắc khi bạn chọn đồ uống thường có đường thêm.</div></div>
   <h2>Dụng cụ tạ đơn</h2><div class="card"><div class="grid2"><div><label>Các mức tạ mỗi quả (kg đĩa)</label><input data-in="eq" data-f="dbOpts" value="${esc((S.equip.dbOpts || []).join(', '))}" placeholder="5, 10, 15"></div><div><label>Trọng lượng đòn mỗi quả (kg)</label><input data-in="eq" data-f="dbBar" inputmode="decimal" value="${S.equip.dbBar || 0}"></div></div>
   <div class="sub mt">Ví dụ bộ của bạn: 15 kg và 5 kg đĩa (chưa tính đòn). Gộp 20 kg đĩa rồi chia đều thành 2 quả 10 kg để tập hai tay cân bằng. Nhập khối lượng đòn nếu muốn app tính đúng tổng tạ nâng. Mức tạ kế tiếp trong danh sách là mức app gợi ý khi bạn đạt đủ reps.</div></div>
@@ -1196,9 +1262,20 @@ const A = {
     S.cardio.sort((a, b) => a.date - b.date); save(); closeModal(); toast(n ? `Đã nhập ${n} buổi` : 'Chưa chọn buổi nào'); rerender();
   },
   addBody() {
-    const weight = num($('#b-w').value), waist = num($('#b-waist').value), fat = num($('#b-fat').value); if (!weight && !waist && !fat) return toast('Nhập ít nhất một số đo');
-    S.body.push({ id: uid(), date: Date.now(), weight, waist, fat }); if (weight) S.profile.weight = weight; save(); toast('Đã lưu'); rerender();
+    const weight = num($('#b-w').value), waist = num($('#b-waist').value), rec = { id: uid(), date: Date.now(), weight, waist };
+    const dv = $('#b-date').value, t = dv ? new Date(dv).getTime() : Date.now(); if (t && t <= Date.now() + 60000) rec.date = t;
+    for (const [k, n, u, lo, hi] of BC_FIELDS) { const raw = $('#b-' + k).value; if (!raw.trim()) continue; const v = num(raw); if (v < lo || v > hi) return toast(`${n} ngoài khoảng hợp lý (${lo}–${hi})`); rec[k] = v; }
+    if (!weight && !waist && !hasBc(rec)) return toast('Nhập ít nhất một số đo');
+    S.body.push(rec); S.body.sort((a, b) => a.date - b.date); if (weight && S.body.filter(b => b.weight).pop() === rec) S.profile.weight = weight; save(); toast('Đã lưu'); rerender();
   },
+  bandEdit() {
+    modal(`<div class="row"><h3 class="sp">Ngưỡng phân loại</h3><button class="btn sm" data-a="closeModal">Đóng</button></div><div class="sub">Nhập các mốc trên thanh màu trong Zepp Life, cách nhau dấu phẩy. Ví dụ mỡ cơ thể: 12, 18, 23, 28.</div>${Object.entries(BAND_DEF).map(([k, d]) => `<label>${esc(d.n)} (${d.labels.length - 1} mốc: ${d.labels.join(' | ')})</label><input id="bd-${k}" value="${(bandEdges(k) || []).join(', ')}" placeholder="chưa có">`).join('')}<label>BMR chuẩn theo Zepp (kcal, tuỳ chọn)</label><input id="bd-bmrStd" inputmode="decimal" value="${(S.bands && S.bands.bmrStd) || ''}"><button class="btn pri block mt" data-a="bandSave">Lưu ngưỡng</button><button class="btn ghost block" data-a="bandReset">Về mặc định</button>`);
+  },
+  bandSave() {
+    const nb = {}; for (const [k, d] of Object.entries(BAND_DEF)) { const raw = $('#bd-' + k).value.trim(); if (!raw) continue; const a = raw.split(/[,;\s]+/).map(Number).filter(x => x > 0); if (a.length !== d.labels.length - 1 || a.some((x, i) => i && x <= a[i - 1])) return toast(`${d.n}: cần đúng ${d.labels.length - 1} mốc tăng dần`); nb[k] = a; }
+    const sd = num($('#bd-bmrStd').value); if (sd > 0) nb.bmrStd = sd; S.bands = nb; save(); closeModal(); toast('Đã lưu ngưỡng'); rerender();
+  },
+  bandReset() { S.bands = {}; save(); closeModal(); rerender(); },
   delBody(el) { S.body = S.body.filter(b => b.id !== el.dataset.id); save(); rerender(); },
   addFood(el) {
     openFood(el.dataset.n);
@@ -1364,6 +1441,8 @@ function onInput(e, committed) {
     });
   }
   else if (committed && k === 'sl') { if (el.dataset.f === 'sleepGoal') S.profile.sleepGoal = Math.min(12, Math.max(4, num(el.value) || 7.5)); else S.profile.bedTarget = el.value || '23:00'; save(); }
+  else if (committed && k === 'bcMetric') { window.__bm = el.value; rerender(); }
+  else if (committed && k === 'scaleBmr') { S.profile.useScaleBmr = el.checked; save(); rerender(); }
   else if (committed && k === 'hMarker') { window.__hm = el.value; rerender(); }
   else if (committed && k === 'hRecheck') { S.health.recheck = el.value; save(); }
   else if (committed && k === 'hdoc') {
