@@ -847,6 +847,25 @@ const MARKERS = [
   X('pb-forearm', 'Cuốn cổ tay (cầm chai nước hoặc tạ nhẹ)', 'Tay trước', 'bw', 15, 25, 'Tỳ cẳng tay lên đùi, gập và duỗi cổ tay chậm. Giúp cẳng tay khoẻ, giảm đau khuỷu khi chơi.');
   X('pb-rotator', 'Xoay vai ngoài với dây (cuff vai)', 'Vai', 'bw', 12, 20, 'Khuỷu sát hông, gập 90 độ, xoay cẳng tay ra ngoài với dây nhẹ. Bảo vệ vai khi đánh bóng.');
   X('pb-lunge-reach', 'Bước chùng với tay (với bóng)', 'Chân', 'bw', 8, 12, 'Bước chùng ra trước, tay với về phía trước như đỡ bóng thấp, giữ lưng thẳng. Mỗi chân tính một lần.');
+  // Plank và plank dance (tại nhà, không dụng cụ)
+  X('plank-high', 'Plank tay thẳng', 'Core', 'time', 20, 60, 'Tay thẳng dưới vai, thân thẳng từ đầu đến gót, siết bụng và mông, không võng lưng. Nhập số giây.');
+  X('plank-dance-basic', 'Plank dance cơ bản (nhún chân vào ra)', 'Core', 'time', 20, 45, 'Tư thế plank tay thẳng. Nhún hai chân cùng lúc co về gần tay rồi bật ngược ra sau, nhịp đều như nhảy. Vai trên cổ tay, bụng siết, không gù lưng. Bắt đầu chậm 20 giây rồi tăng dần.');
+  X('plank-dance-slow', 'Plank dance bước chân luân phiên (dễ)', 'Core', 'time', 20, 45, 'Phiên bản dễ của plank dance: bước từng chân vào ra thay vì nhún cả hai. Hợp cho người mới bắt đầu hoặc cổ tay yếu.');
+  X('plank-dance-jack', 'Plank jack (chân dang khép)', 'Core', 'time', 20, 40, 'Tư thế plank tay thẳng, nhảy hai chân dang rộng rồi khép lại như nhảy dang tay chân. Hông không nhô cao.');
+  X('plank-dance-side', 'Plank dance nhảy ngang', 'Core', 'time', 20, 40, 'Tư thế plank tay thẳng, nhún hai chân sang trái rồi sang phải, mũi chân chạm nhẹ. Giữ vai ổn định, bụng siết.');
+  X('plank-dance-cross', 'Plank dance bắt chéo chân', 'Core', 'time', 20, 40, 'Tư thế plank tay thẳng, nhảy hai chân bắt chéo ra trước rồi dang ra, luân phiên chân trước. Khó hơn, chỉ làm khi plank cơ bản đã vững.');
+  X('plank-shoulder-tap', 'Plank chạm vai', 'Core', 'bw', 10, 20, 'Plank tay thẳng, chân dang rộng cho vững, chạm vai đối diện bằng một tay, hông không xoay. Mỗi bên tính một lần.');
+  X('plank-knee-elbow', 'Plank kéo gối chạm khuỷu', 'Core', 'bw', 8, 16, 'Plank tay thẳng, kéo một gối sang chạm khuỷu cùng bên, rồi trả về. Mỗi bên tính một lần.');
+  X('plank-hip-dip', 'Plank khuỷu xoay hông', 'Core', 'bw', 10, 20, 'Plank khuỷu tay, xoay hông hạ sang một bên gần chạm sàn rồi sang bên kia, bụng siết. Mỗi bên tính một lần.');
+  X('plank-up-down', 'Plank lên xuống (khuỷu lên tay thẳng)', 'Core', 'bw', 8, 16, 'Từ plank khuỷu, chống từng tay lên thành plank tay thẳng rồi hạ lại, đổi tay dẫn đầu. Mỗi lần lên xuống tính một lần.');
+  X('plank-reach', 'Plank với tay ra trước', 'Core', 'bw', 8, 14, 'Plank tay thẳng, chân dang rộng, đưa một tay ra trước giữ 1 giây rồi thu về. Khó hơn chạm vai. Mỗi bên tính một lần.');
+  X('plank-walkout', 'Bò sâu đo (walkout)', 'Core', 'bw', 6, 12, 'Đứng gập người, chống tay bước ra thành plank, giữ 1 giây rồi bước tay về, gối hơi gập nếu đùi sau căng.');
+  X('plank-reverse', 'Plank ngửa (chống tay sau lưng)', 'Core', 'time', 20, 45, 'Ngồi duỗi chân, chống hai tay sau lưng, nâng hông cho thân thẳng. Tốt cho mông, đùi sau và vai sau.');
+  X('plank-bear-hold', 'Giữ tư thế gấu (gối cách sàn)', 'Core', 'time', 20, 45, 'Quỳ chống tay, nâng gối cách sàn 2 đến 3 cm, lưng phẳng, siết bụng. Bước đệm trước plank tay thẳng.');
+  X('bear-crawl', 'Bò gấu', 'Core', 'time', 20, 40, 'Giữ gối cách sàn, bò tiến lùi chậm bằng tay chân đối diện, lưng phẳng như đặt ly nước trên lưng.');
+  X('hollow-hold', 'Nằm co bụng giữ (hollow hold)', 'Core', 'time', 15, 40, 'Nằm ngửa, nâng vai và chân khỏi sàn, lưng dưới dán sàn. Co gối lại nếu lưng bị võng.');
+  X('flutter-kick', 'Đá chân nằm (flutter kick)', 'Core', 'time', 20, 40, 'Nằm ngửa, tay dưới hông, chân thẳng nâng thấp, đá luân phiên nhỏ, lưng dưới dán sàn.');
+  X('leg-raise', 'Nâng chân nằm', 'Core', 'bw', 8, 15, 'Nằm ngửa, tay dưới hông, nâng hai chân thẳng lên rồi hạ chậm, lưng dưới không võng. Co gối nếu khó.');
   X('pb-ankle-hops', 'Nhún cổ chân (ankle hops)', 'Bắp chân', 'time', 20, 30, 'Nhún thấp bằng cổ chân, gối gần như thẳng, tiếp đất nhẹ. Tăng độ vững cổ chân.');
 })();
 
@@ -860,6 +879,10 @@ const PACKS = [
     { id: 'w-upper', name: 'Thân trên và tay', sub: 'Hít đất quỳ gối, dây kháng lực · khoảng 30 phút', main: 1, ex: [{ id: 'knee-pushup', sets: 3 }, { id: 'band-row', sets: 3 }, { id: 'band-pull-apart', sets: 3 }, { id: 'band-curl', sets: 2 }, { id: 'band-pushdown', sets: 2 }, { id: 'superman', sets: 2 }] },
     { id: 'w-core', name: 'Core và dáng thẳng', sub: 'Plank, bọ chết, chó chim · khoảng 25 phút', main: 1, ex: [{ id: 'plank', sets: 3 }, { id: 'dead-bug', sets: 3 }, { id: 'bird-dog', sets: 3 }, { id: 'bicycle-crunch', sets: 3 }, { id: 'side-plank', sets: 2 }, { id: 'superman', sets: 2 }] },
     { id: 'w-full', name: 'Toàn thân nhanh 30 phút', sub: 'Khi ít thời gian', ex: [{ id: 'squat-bw', sets: 3 }, { id: 'knee-pushup', sets: 3 }, { id: 'glute-bridge', sets: 3 }, { id: 'band-row', sets: 3 }, { id: 'dead-bug', sets: 2 }, { id: 'plank', sets: 2 }] },
+  ] },
+  { id: 'plank', icon: '🤸', name: 'Plank và plank dance', desc: 'Từ plank cơ bản đến plank dance nhún chân, tăng core, vai và sức bền. Không dụng cụ.', routines: [
+    { id: 'w-plank-dance', name: 'Plank dance 15 phút', sub: 'Mỗi bài 30 giây, nghỉ 20 giây · khoảng 15 phút', ex: [{ id: 'plank-high', sets: 2 }, { id: 'plank-dance-slow', sets: 2 }, { id: 'plank-dance-basic', sets: 3 }, { id: 'plank-dance-jack', sets: 2 }, { id: 'plank-dance-side', sets: 2 }, { id: 'mountain-climber', sets: 2 }] },
+    { id: 'w-plank-core', name: 'Plank và core nâng cao', sub: 'Chạm vai, gối chạm khuỷu, lên xuống, hollow · khoảng 25 phút', ex: [{ id: 'plank-bear-hold', sets: 2 }, { id: 'plank-high', sets: 3 }, { id: 'plank-shoulder-tap', sets: 3 }, { id: 'plank-knee-elbow', sets: 3 }, { id: 'plank-up-down', sets: 3 }, { id: 'plank-hip-dip', sets: 2 }, { id: 'hollow-hold', sets: 2 }, { id: 'plank-reverse', sets: 2 }] },
   ] },
   { id: 'yoga', icon: '🧘', name: 'Yoga dẻo dai', desc: 'Một buổi yoga khoảng 25 phút và một buổi giãn cơ ngắn sau tập.', routines: [
     { id: 'w-yoga', name: 'Yoga dẻo dai 25 phút', sub: 'Mèo bò, chó úp mặt, chiến binh, bồ câu, thả lỏng', ex: [{ id: 'yoga-catcow', sets: 1 }, { id: 'yoga-downdog', sets: 2 }, { id: 'yoga-warrior2', sets: 2 }, { id: 'yoga-triangle', sets: 2 }, { id: 'yoga-chair', sets: 2 }, { id: 'yoga-cobra', sets: 2 }, { id: 'yoga-pigeon', sets: 2 }, { id: 'yoga-bridge', sets: 2 }, { id: 'yoga-child', sets: 1 }, { id: 'yoga-savasana', sets: 1 }] },
