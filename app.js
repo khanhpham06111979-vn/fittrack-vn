@@ -22,7 +22,7 @@ const defaults = () => ({
   profile: { name: '', sex: 'm', age: 30, height: 170, weight: 70, goalWeight: 0, goal: 'recomp', activity: 1.375, weeklyGoal: 3, rest: 90, accent: '#B7E21E', mode: 'auto', sleepGoal: 7.5, bedTarget: '23:00', noSugar: true },
   remind: { on: false, days: [1, 3, 5], time: '18:00' }, deload: { on: false, start: 0, last: 0, every: 6 }, customFoods: [],
   routines: JSON.parse(JSON.stringify(DEFAULT_ROUTINES)), customEx: [],
-  sessions: [], cardio: [], body: [], food: {}, water: {}, active: null, updated: 0, health: { records: [], imaging: [], notes: [], recheck: '' }, reportSeen: '', adapt: [], doctorNotes: '', lastQty: {}, favs: [], meals: [], bands: {}, onboarded: false, syncName: '', sleep: [], sleepNow: null, waterLog: {}, seeded: ['home', 'arms'], equip: { dbOpts: [5, 10, 15], dbBar: 0 },
+  sessions: [], cardio: [], body: [], food: {}, water: {}, active: null, updated: 0, health: { records: [], imaging: [], notes: [], recheck: '' }, reportSeen: '', adapt: [], doctorNotes: '', lastQty: {}, favs: [], meals: [], bands: {}, onboarded: false, syncName: '', sleep: [], sleepNow: null, c25k: { idx: 0, log: [] }, program: null, waterLog: {}, seeded: ['home', 'arms'], equip: { dbOpts: [5, 10, 15], dbBar: 0 },
 });
 let S = load(); migrate();
 function load() {
@@ -129,7 +129,7 @@ const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋�
 function drawNav(route) {
   $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', next: 'food', adapt: 'food', interval: 'train', window: 'food', doctor: 'profile' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -156,7 +156,7 @@ function vHome() {
     <div class="row mt"><button class="btn" data-a="start" data-id="${nx.id}">Bắt đầu</button><a class="btn" href="#/train" style="background:transparent;color:var(--acc-ink);border:1px solid var(--acc-ink)">Chọn buổi khác</a></div></div>`;
   }
   return `<div class="sub">${hi}${p.name ? ', ' + esc(p.name) : ''}</div><h1>Hôm nay</h1>${top}
-  ${readyCard()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}
+  ${readyCard()}${programBanner()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}
   <h2>Tuần này</h2><div class="card"><div class="row"><div class="dots">${dots}</div><span class="sp"></span><b>${w.sessions}/${p.weeklyGoal} buổi tạ</b></div>
   <div class="sub mt">Chạy/cardio: ${round(w.km, 1)} km · ${Math.round(w.cardioMin)} phút · Chuỗi tuần đạt mục tiêu: ${weekStreak()} 🔥</div></div>
   <h2>Dinh dưỡng hôm nay</h2><a class="card" href="#/food" style="display:block"><div class="row"><b>${Math.round(ft.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><b>${Math.round(ft.p)}</b><span class="sub">/ ${t.protein}g đạm</span></div>
@@ -214,7 +214,7 @@ function vTrain() {
   }).join('');
   const hist = [...S.sessions].reverse().slice(0, 8).map(s => `<div class="item"><div class="sp"><b>${esc(s.name)}</b><div class="sub">${fmtD(s.date)} ${new Date(s.date).toTimeString().slice(0, 5)} · ${Math.round(s.dur / 60)} phút · ${Math.round(s.vol)} kg tổng tạ${s.feel ? ' · ' + ['😫', '😐', '🙂', '💪'][s.feel - 1] : ''}</div>${s.note ? `<div class="sub">📝 ${esc(s.note)}</div>` : ''}<input type="datetime-local" class="tin" data-in="stime" data-id="${s.id}" value="${dtl(s.date)}" max="${dtl(Date.now())}" aria-label="Giờ bắt đầu"></div><button class="x" data-a="delSession" data-id="${s.id}" aria-label="Xoá">✕</button></div>`).join('');
   return `${head('Tập luyện')}${S.active ? `<div class="banner row"><span class="sp"><b>Đang tập: ${esc(S.active.name)}</b></span><a class="btn pri sm" href="#/workout">Tiếp tục</a></div>` : ''}
-  <div class="sub">Tập lúc nào rảnh cũng được: app gợi ý buổi kế tiếp theo vòng Đẩy → Kéo → Chân.</div><a class="btn block mt" href="#/interval">⏱ Đồng hồ interval (plank dance, cardio)</a>${rs}
+  <div class="sub">Tập lúc nào rảnh cũng được: app gợi ý buổi kế tiếp theo vòng Đẩy → Kéo → Chân.</div><div class="grid2 mt"><a class="btn" href="#/program">📅 Chương trình 4–8 tuần</a><a class="btn" href="#/c25k">🏃 Chạy bộ C25K</a></div><a class="btn block mt" href="#/interval">⏱ Đồng hồ interval (plank dance, cardio)</a>${rs}
   <a class="btn block mt" href="#/routine/new">+ Tạo buổi tập mới</a><button class="btn block mt" data-a="packOpen">📚 Thêm chương trình mẫu</button>
   <div class="grid2 mt"><a class="btn" href="#/cardio">🏃 Cardio / chạy bộ</a><a class="btn" href="#/exercises">📚 Thư viện bài</a></div>
   <h2>Lịch sử gần đây</h2><div class="card">${hist || '<div class="empty">Chưa có buổi tập nào.</div>'}</div>`;
@@ -234,19 +234,28 @@ function buildEx(id, n = 3) {
   else sets = Array.from({ length: n }, () => ({ w: ex.type === 'db' ? snapDb(ex.w0 || 5) : ex.w0 || 0, r: ex.min, done: false }));
   while (sets.length < n) sets.push({ ...sets[sets.length - 1], done: false });
   sets = sets.slice(0, Math.max(n, 1));
-  // Gợi ý tăng tạ nếu lần trước đạt hết mức reps cao nhất
+  // Gợi ý tăng tạ nếu lần trước đạt hết mức reps cao nhất, hoặc theo RPE đã ghi
   let hint = '';
+  const rpv = last && ex.type !== 'time' ? last.sets.map(s => num(s.rpe)).filter(x => x > 0) : [], rp = rpv.length ? { avg: round(rpv.reduce((a, b) => a + b, 0) / rpv.length, 1), allMin: last.sets.every(s => s.r >= ex.min) } : null;
+  const hasW = sets.some(s => s.w > 0);
+  const dbStep = dir => { const cur = Math.max(...sets.map(s => s.w)), t = dbTotals(); return dir > 0 ? t.find(x => x > cur + 0.01) : [...t].reverse().find(x => x < cur - 0.01); };
   if (deloadActive()) {
     if (ex.type === 'machine') sets.forEach(s => s.w = Math.round(s.w * 0.9 * 2) / 2);
     else if (ex.type === 'db') sets.forEach(s => { const lo = dbTotals().filter(x => x < s.w - 0.01); if (lo.length) s.w = lo[lo.length - 1]; });
     sets = sets.slice(0, Math.max(2, n - 1)); sets.forEach(s => s.r = Math.min(s.r, ex.max));
     hint = 'Tuần nhẹ: tạ giảm ~10%, bớt 1 set, dừng cách giới hạn 3–4 reps.';
-  } else if (last && ex.type !== 'time' && last.sets.every(s => s.r >= ex.max)) {
+  } else if (rp && rp.avg >= 9.5 && !ex.fixed && ex.type !== 'bw' && hasW) {
+    if (ex.type === 'db') { const lo = dbStep(-1); if (lo) { sets.forEach(s => s.w = lo); hint = `Lần trước RPE trung bình ${rp.avg} (rất nặng): giảm xuống ${lo} kg để còn 1–2 reps dự trữ.`; } else hint = `Lần trước RPE trung bình ${rp.avg} (rất nặng): giữ tạ, giảm 1–2 reps mỗi set.`; }
+    else { sets.forEach(s => { const n = Math.round(s.w * 0.95 / 2.5) * 2.5; s.w = n < s.w ? n : Math.max(0, s.w - 2.5); }); hint = `Lần trước RPE trung bình ${rp.avg} (rất nặng): giảm còn ${sets[0].w} kg để còn 1–2 reps dự trữ.`; }
+  } else if (last && ex.type !== 'time' && !(rp && rp.avg >= 9) && last.sets.every(s => s.r >= ex.max)) {
     if (ex.fixed) hint = `Lần trước đạt ${ex.max} reps: tăng độ khó bằng nhịp chậm hơn, giữ 1–2 giây ở điểm ép tối đa, hoặc thêm một set.`;
     else if (ex.type === 'db') { const cur = Math.max(...sets.map(s => s.w)), nxt = dbTotals().find(t => t > cur + 0.01); if (nxt) { sets.forEach(s => { s.w = nxt; s.r = ex.min; }); hint = `Lần trước đạt ${ex.max} reps ở mọi set: thử tạ ${nxt} kg (mức tạ kế tiếp của bạn).`; } else hint = 'Đã ở mức tạ lớn nhất của bạn: tăng nhịp chậm, giữ 1–2 giây ở điểm siết hoặc thêm set.'; }
     else if (ex.type === 'machine') { const inc = 2.5; sets.forEach(s => { s.w = round(s.w + inc, 1); s.r = ex.min; }); hint = `Lần trước đạt ${ex.max} reps ở mọi set: thử tăng lên ${sets[0].w} kg.`; }
     else hint = `Lần trước đạt ${ex.max} reps: thử thêm tạ hoặc chọn biến thể khó hơn.`;
-  }
+  } else if (rp && rp.avg <= 7 && rp.allMin && !ex.fixed && ex.type !== 'bw' && hasW) {
+    if (ex.type === 'db') { const nx = dbStep(1); if (nx) { sets.forEach(s => { s.w = nx; s.r = ex.min; }); hint = `Lần trước RPE trung bình ${rp.avg} (còn dư sức): thử tạ ${nx} kg.`; } else hint = `Lần trước RPE trung bình ${rp.avg} (còn dư sức): thêm 1–2 reps mỗi set.`; }
+    else { const inc = rp.avg <= 6 ? 5 : 2.5; sets.forEach(s => { s.w = round(s.w + inc, 1); s.r = ex.min; }); hint = `Lần trước RPE trung bình ${rp.avg} (còn dư sức): tăng lên ${sets[0].w} kg.`; }
+  } else if (rp) hint = `Lần trước RPE trung bình ${rp.avg}: giữ tạ, cố thêm 1 rep mỗi set, dừng khi còn 1–2 reps dự trữ.`;
   return { id, sets, hint };
 }
 function vWorkout() {
@@ -254,20 +263,21 @@ function vWorkout() {
   const pn = [...S.sessions].reverse().find(x => x.routineId === a.routineId && x.note), prevNote = pn ? `<div class="hint">📝 Ghi chú lần trước (${fmtD(pn.date)}): ${esc(pn.note)}</div>` : '';
   const cards = a.exs.map((e, i) => {
     const ex = exOf(e.id), last = lastSessionOf(e.id), tm = ex.type === 'time';
-    const lastTxt = last ? last.sets.map(s => tm ? s.r + 's' : (s.w ? s.w + '×' : '') + s.r).join(' · ') : 'chưa có dữ liệu';
+    const lastTxt = last ? last.sets.map(s => tm ? s.r + 's' : (s.w ? s.w + '×' : '') + s.r + (s.rpe ? ' @' + s.rpe : '')).join(' · ') : 'chưa có dữ liệu';
     return `<div class="card"><div class="row"><div class="sp"><h3>${esc(ex.name)}</h3><div class="sub">${esc(ex.g)} · mục tiêu ${ex.min}–${ex.max}${tm ? ' giây' : ' reps'}</div></div><button class="x" data-a="rmEx" data-i="${i}" aria-label="Bỏ bài">🗑</button></div>
     <div class="sub mt">Lần trước: ${esc(lastTxt)}</div>${(i === 0 || ex.big) && !tm && !ex.fixed && last ? warmupTxt(ex, Math.max(...last.sets.map(z => z.w))) : ''}${e.hint ? `<div class="hint">⬆ ${esc(e.hint)}</div>` : ''}
     <details><summary class="sub" style="cursor:pointer">Cách tập</summary>${ex.img ? `<img src="${ex.img}" alt="${esc(ex.name)}" style="width:100%;max-width:240px;border-radius:12px;margin:8px 0;display:block" loading="lazy">` : ''}<div class="sub">${esc(ex.cue || '')}</div></details>
-    <div class="setrow ${tm ? 'time' : ''} sub"><span></span>${tm ? '' : '<span>kg</span>'}<span>${tm ? 'giây' : 'reps'}</span><span></span><span></span></div>
-    ${e.sets.map((s, j) => `<div class="setrow ${tm ? 'time' : ''}"><span class="n">${j + 1}</span>
+    <div class="setrow ${tm ? 'time' : 'rpe'} sub"><span></span>${tm ? '' : '<span>kg</span>'}<span>${tm ? 'giây' : 'reps'}</span>${tm ? '' : '<span>RPE</span>'}<span></span><span></span></div>
+    ${e.sets.map((s, j) => `<div class="setrow ${tm ? 'time' : 'rpe'}"><span class="n">${j + 1}</span>
       ${tm ? '' : `<input inputmode="decimal" data-in="ws" data-i="${i}" data-j="${j}" data-f="w" value="${s.w || ''}" placeholder="0">`}
       <input inputmode="numeric" data-in="ws" data-i="${i}" data-j="${j}" data-f="r" value="${s.r || ''}" placeholder="0">
+      ${tm ? '' : `<select data-in="ws" data-i="${i}" data-j="${j}" data-f="rpe" aria-label="RPE"><option value="">–</option>${[6, 7, 8, 9, 10].map(v => `<option value="${v}" ${+s.rpe === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`}
       <button class="chk ${s.done ? 'on' : ''}" data-a="chk" data-i="${i}" data-j="${j}" aria-label="Xong set">✓</button><button class="x" data-a="rmSet" data-i="${i}" data-j="${j}" aria-label="Xoá set">−</button></div>`).join('')}
     <button class="btn sm ghost" data-a="addSet" data-i="${i}">+ Thêm set</button>${ex.type === 'db' ? `<div class="sub" style="margin-top:6px">Chọn nhanh tạ mỗi quả: ${dbTotals().map(t => `<button class="btn sm" style="margin:2px 2px 0 0" data-a="dbw" data-i="${i}" data-v="${t}">${t} kg</button>`).join('')}</div>` : ''}</div>`;
   }).join('');
   return `<div class="row">${head(esc(a.name))}<span class="sp"></span><b id="elapsed" class="sub">${fmtDur((Date.now() - a.start) / 1000)}</b></div>
   <div class="row"><span class="sub">Giờ bắt đầu</span><input type="datetime-local" data-in="wstart" value="${dtl(a.start)}" max="${dtl(Date.now())}" style="width:auto;flex:1"></div>
-  ${prevNote}${healthHint()}<div class="sub">Khởi động 5 phút (xoay khớp, set nhẹ đầu tiên) trước khi vào tạ nặng.</div>${cards}
+  ${prevNote}${healthHint()}<div class="sub">Khởi động 5 phút (xoay khớp, set nhẹ đầu tiên) trước khi vào tạ nặng.</div>${programNote(a.routineId)}<details class="sub" style="margin:6px 0"><summary style="cursor:pointer">RPE là gì? (ghi sau mỗi set để app tự gợi ý tạ)</summary>RPE là độ nặng cảm nhận: <b>10</b> = không thể thêm rep nào, <b>9</b> = còn 1 rep dự trữ, <b>8</b> = còn 2, <b>7</b> = còn 3, <b>6</b> = nhẹ. Phần lớn set nên ở mức 7–8. Lần sau app tăng, giữ hoặc giảm tạ theo RPE bạn ghi.</details>${cards}
   <button class="btn block" data-a="addEx">+ Thêm bài</button>
   <div class="card"><label>Cảm giác buổi tập</label><div class="days">${[['😫', 'Mệt'], ['😐', 'Bình thường'], ['🙂', 'Tốt'], ['💪', 'Rất tốt']].map((m, i) => `<button class="btn ${a.feel === i + 1 ? 'on' : ''}" data-a="feel" data-v="${i + 1}" aria-label="${m[1]}">${m[0]}</button>`).join('')}</div>
   <label>Ghi chú (đau mỏi, tạ cảm thấy nặng/nhẹ, bài cần đổi...)</label><textarea data-in="note" rows="3" placeholder="Ghi chú cho buổi này">${esc(a.note || '')}</textarea></div>
@@ -275,7 +285,7 @@ function vWorkout() {
   <button class="btn ghost block danger" data-a="cancel">Huỷ buổi tập</button>`;
 }
 function finishWorkout() {
-  const a = S.active, exs = a.exs.map(e => ({ id: e.id, sets: e.sets.filter(s => s.done).map(s => ({ w: num(s.w), r: num(s.r) })) })).filter(e => e.sets.length);
+  const a = S.active, exs = a.exs.map(e => ({ id: e.id, sets: e.sets.filter(s => s.done).map(s => ({ w: num(s.w), r: num(s.r), ...(num(s.rpe) > 0 ? { rpe: num(s.rpe) } : {}) })) })).filter(e => e.sets.length);
   if (!exs.length) { if (confirm('Chưa có set nào được đánh dấu xong. Huỷ buổi tập này?')) { S.active = null; save(); stopRest(); location.hash = '#/'; } return; }
   let dur = (Date.now() - a.start) / 1000;
   if (dur > 4 * 3600) { const m = prompt('Buổi tập kéo dài bao nhiêu phút? (bạn đã đặt giờ bắt đầu từ sớm)', '60'); dur = (num(m) || 60) * 60; }
@@ -387,6 +397,102 @@ function vInterval() {
   return `${head('Đồng hồ interval', '#/train')}<div class="sub">Dùng cho plank dance, cardio tại nhà, bài giữ thời gian. Mỗi bài tập 20–45 giây, nghỉ 10–20 giây.</div>${body}<div class="sub mt">Nếu bạn có acid uric cao, nhớ uống nước giữa các vòng và dừng nếu chóng mặt hoặc đau khớp.</div>`;
 }
 setInterval(ivTick, 500);
+
+/* ---------- Set cứng mỗi tuần, C25K, chương trình ---------- */
+const SET_RANGE = { 'Ngực': [10, 20], 'Lưng': [10, 20], 'Chân': [10, 20], 'Vai': [8, 16], 'Mông': [8, 16], 'Tay trước': [6, 14], 'Tay sau': [6, 14], 'Core': [6, 12] };
+let SETW = 0;
+function hardSets(ws) {
+  const out = {}; MUS.forEach(g => out[g] = 0);
+  S.sessions.filter(x => x.date >= ws && x.date < ws + 7 * DAY).forEach(x => x.exs.forEach(e => { const ex = exOf(e.id); if (!ex) return; const g = gOf(ex.g); if (!(g in out)) return;
+    (e.sets || []).forEach(z => { if (ex.type === 'time') { if (z.r >= 15) out[g]++; } else if (z.r > 0 && !(z.rpe > 0 && z.rpe < 6)) out[g]++; }); }));
+  return out;
+}
+function setsCard() {
+  if (!S.sessions.length) return '';
+  const ws = weekStart(Date.now()) - SETW * 7 * DAY, hs = hardSets(ws), low = [];
+  const rows = MUS.map(g => {
+    const n = hs[g], [lo, hi] = SET_RANGE[g], st = n < 4 ? ['Rất ít', '#EF4444'] : n < lo ? ['Đủ giữ cơ', '#F59E0B'] : n <= hi ? ['Tốt', '#84CC16'] : ['Nhiều', '#3B82F6'];
+    if (n < lo) low.push(g);
+    return `<div style="margin:10px 0"><div class="row"><b class="sp">${g}</b><b>${n} set</b><span class="chip" style="background:color-mix(in srgb,${st[1]} 24%,var(--card))">${st[0]}</span></div><div class="bar"><i style="width:${Math.min(100, n / hi * 100)}%;background:${st[1]}"></i></div><div class="sub">Mục tiêu ${lo}–${hi} set/tuần</div></div>`;
+  }).join('');
+  const sug = low.slice(0, 3).map(g => { const ex = EXERCISES.filter(x => gOf(x.g) === g && x.type !== 'time').slice(0, 2).map(x => x.name.replace(/ \(.*/, '')); return ex.length ? `${g}: ${ex.join(', ')}` : ''; }).filter(Boolean);
+  return `<h2>Set cứng mỗi nhóm cơ</h2><div class="card"><div class="tabs"><button class="btn sm ${SETW === 0 ? 'on' : ''}" data-a="setsWk" data-v="0">Tuần này</button><button class="btn sm ${SETW === 1 ? 'on' : ''}" data-a="setsWk" data-v="1">Tuần trước</button></div>
+  ${SETW === 0 ? '<div class="sub">Tuần đang diễn ra: số set còn tăng tiếp.</div>' : ''}${rows}
+  ${sug.length ? `<div class="hint">Nhóm còn thiếu so với mục tiêu: ${sug.map(esc).join(' · ')}</div>` : ''}
+  <div class="sub">Set cứng là set làm việc, gần giới hạn (không tính khởi động; set RPE dưới 6 không tính). Khoảng 10–20 set mỗi nhóm mỗi tuần là mức nhiều nghiên cứu khuyến nghị để tăng cơ; giữ cơ khi giảm mỡ chỉ cần khoảng 4–6 set. Vai và tay còn được tập gián tiếp qua bài đẩy và kéo. Đây là hướng dẫn chung, hãy điều chỉnh theo khả năng phục hồi của bạn.</div></div>`;
+}
+
+/* Chạy bộ C25K */
+let SQ = null;
+const SQL = { warm: ['KHỞI ĐỘNG · đi bộ nhanh', '#F59E0B'], j: ['CHẠY CHẬM', 'var(--acc)'], w: ['ĐI BỘ NHANH', '#3B82F6'], cool: ['THẢ LỎNG · đi bộ', '#14B8A6'] };
+function c25kSegs(idx) {
+  const wk = Math.floor(idx / 3), r = idx % 3, run = (C25K_WEEKS[wk] || [])[r]; if (!run) return null;
+  return [{ k: 'warm', s: 300 }, ...run.map(([k, m]) => ({ k, s: Math.round(m * 60) })), { k: 'cool', s: 300 }];
+}
+const c25kDesc = idx => { const sg = c25kSegs(idx); if (!sg) return ''; const t = k => sg.filter(x => x.k === k).reduce((a, x) => a + x.s, 0) / 60; return `chạy chậm ${round(t('j'), 1)} phút, đi bộ xen kẽ ${round(t('w'), 1)} phút, cộng 5 phút khởi động và 5 phút thả lỏng (tổng ${Math.round((t('j') + t('w') + 10))} phút)`; };
+function sqStart(title, segs, meta) {
+  SQ = { title, segs, i: 0, end: Date.now() + segs[0].s * 1000, start: Date.now(), on: true, done: false, paused: false, beeped: '', meta };
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => SQ && (SQ.lock = l)).catch(() => {}); } catch (e) {}
+  beep();
+}
+function sqEnd() { try { SQ && SQ.lock && SQ.lock.release(); } catch (e) {} }
+function sqTick() {
+  if (!SQ || !SQ.on || SQ.paused) return; const left = Math.ceil((SQ.end - Date.now()) / 1000), key = SQ.i + ':' + left;
+  if (left <= 3 && left > 0 && SQ.beeped !== key) { SQ.beeped = key; beep(); }
+  if (left <= 0) { SQ.i++; if (SQ.i >= SQ.segs.length) { SQ.on = false; SQ.done = true; beep(); sqEnd(); } else { SQ.end = Date.now() + SQ.segs[SQ.i].s * 1000; beep(); } rerender(); return; }
+  const b = $('#sq-box'); if (b) b.innerHTML = sqBox(left);
+}
+function sqBox(left) {
+  const sg = SQ.segs[SQ.i], lb = SQL[sg.k], nx = SQ.segs[SQ.i + 1], total = SQ.segs.reduce((a, x) => a + x.s, 0), remain = left + SQ.segs.slice(SQ.i + 1).reduce((a, x) => a + x.s, 0);
+  return `<div style="text-align:center;padding:14px 0"><div class="sub">Đoạn ${SQ.i + 1}/${SQ.segs.length} · còn ${fmtDur(remain)} / ${fmtDur(total)}</div><div style="font-size:26px;font-weight:800;color:${lb[1]}">${lb[0]}</div><div style="font-size:84px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1">${fmtDur(left)}</div>${nx ? `<div class="sub">Tiếp theo: ${SQL[nx.k][0].split(' · ')[0].toLowerCase()} ${fmtDur(nx.s)}</div>` : '<div class="sub">Đoạn cuối</div>'}</div>`;
+}
+function vC25k() {
+  const C = S.c25k = S.c25k || { idx: 0, log: [] }, total = C25K_WEEKS.length * 3;
+  if (SQ && SQ.on) return `${head('Chạy bộ C25K', '#/train')}<div class="card"><div class="sub" style="text-align:center">${esc(SQ.title)}</div><div id="sq-box">${sqBox(Math.max(0, Math.ceil((SQ.end - Date.now()) / 1000)))}</div><div class="grid2"><button class="btn" data-a="sqPause">${SQ.paused ? '▶ Tiếp tục' : '⏸ Tạm dừng'}</button><button class="btn danger" data-a="sqStop">Dừng</button></div></div><div class="sub mt">Chạy chậm đủ để vẫn nói được từng câu ngắn. Nếu đau ngực, khó thở bất thường, chóng mặt hoặc đau khớp, dừng lại.</div>`;
+  if (SQ && SQ.done) { const m = SQ.meta, jog = SQ.segs.filter(x => x.k === 'j').reduce((a, x) => a + x.s, 0) / 3600, wl = SQ.segs.filter(x => x.k !== 'j').reduce((a, x) => a + x.s, 0) / 3600, est = round(jog * 7 + wl * 5, 1), mins = Math.round(SQ.segs.reduce((a, x) => a + x.s, 0) / 60);
+    return `${head('Chạy bộ C25K', '#/train')}<div class="card"><h3>Hoàn thành buổi ${m.idx + 1}! 🎉</h3><div class="sub">${mins} phút. Uống nước và giãn cơ nhẹ.</div><label>Quãng đường (km) nếu bạn biết</label><input id="sq-km" inputmode="decimal" value="${est}"><div class="sub">Số này là ước tính (chạy chậm khoảng 7 km/giờ, đi bộ khoảng 5 km/giờ). Sửa nếu bạn có số thật từ đồng hồ hoặc GPS.</div><div class="grid2 mt"><button class="btn pri" data-a="sqSave">Lưu buổi này</button><button class="btn" data-a="sqDiscard">Không lưu</button></div></div>`; }
+  const nextI = Math.min(C.idx, total - 1), done = C.idx >= total, sg = c25kSegs(nextI), wk = Math.floor(nextI / 3) + 1, r = nextI % 3 + 1;
+  const weeks = C25K_WEEKS.map((w, i) => `<div class="item" style="padding:8px 0"><b style="width:64px">Tuần ${i + 1}</b><div class="sp row" style="gap:6px">${[0, 1, 2].map(k => { const ix = i * 3 + k; return `<span class="chip ${ix < C.idx ? 'good' : ix === C.idx ? 'info' : ''}" style="${ix === C.idx ? 'outline:2px solid var(--acc)' : ix >= C.idx ? 'opacity:.6' : ''}">${ix < C.idx ? '✓ ' : ''}Buổi ${k + 1}</span>`; }).join('')}</div></div>`).join('');
+  return `${head('Chạy bộ cho người mới (C25K)', '#/train')}<div class="sub">Chương trình 9 tuần, 3 buổi mỗi tuần, cách ngày, theo mô hình Couch to 5K: xen kẽ chạy chậm và đi bộ, tăng dần đến chạy liên tục 30 phút (khoảng 5 km).</div>
+  ${done ? `<div class="card hero"><h3>Hoàn thành 9 tuần! 🏅</h3><div class="sub">Bạn đã chạy liên tục 30 phút. Có thể bắt đầu lại hoặc tăng quãng đường dần.</div></div>` : `<div class="card"><div class="sub">Buổi kế tiếp</div><h3>Tuần ${wk} · Buổi ${r}</h3><div class="sub">${c25kDesc(nextI)}.</div>
+  <details><summary class="sub" style="cursor:pointer">Xem chi tiết các đoạn</summary><div class="sub">${sg.map(x => SQL[x.k][0].split(' · ')[0] + ' ' + fmtDur(x.s)).join(' → ')}</div></details>
+  <button class="btn pri block mt" data-a="sqGo">▶ Bắt đầu buổi này</button><div class="row mt"><button class="btn sm" data-a="c25kBack">‹ Lùi 1 buổi</button><button class="btn sm" data-a="c25kSkip">Bỏ qua buổi ›</button><span class="sp"></span><button class="btn sm danger" data-a="c25kReset">Đặt lại</button></div></div>`}
+  <h2>Lộ trình</h2><div class="card">${weeks}</div>
+  <div class="warn"><b>Lưu ý an toàn</b><div class="sub">Nếu bạn có bệnh tim, huyết áp, đau khớp, hoặc đang có cơn gout, hãy hỏi bác sĩ trước khi chạy. Bắt đầu chậm, chọn giày tốt và mặt đường êm. Nghỉ ít nhất 1 ngày giữa các buổi. ${uricHigh() ? 'Với acid uric cao: uống đủ nước trước và sau khi chạy, tránh chạy khi khớp đang sưng đau. ' : ''}Nếu buổi nào quá nặng, lặp lại tuần đó thay vì tăng.</div></div>`;
+}
+
+/* Chương trình 4–8 tuần */
+const progDef = () => S.program ? PROGRAMS.find(p => p.id === S.program.id) : null;
+function progInfo() {
+  const d = progDef(); if (!d) return null; const P = S.program, w = Math.floor((Date.now() - P.start) / (7 * DAY)) + 1, n = d.wk.length, wi = Math.min(Math.max(w, 1), n);
+  const a = P.start + (wi - 1) * 7 * DAY, b = a + 7 * DAY, ss = S.sessions.filter(x => x.date >= a && x.date < b), cm = S.cardio.filter(c => c.date >= a && c.date < b).reduce((t, c) => t + (c.min || 0), 0);
+  return { d, w, n, wi, over: w > n, plan: d.wk[wi - 1], a, b, doneDays: d.days.map(id => ss.some(x => x.routineId === id)), sessions: ss.length, cm };
+}
+function programBanner() {
+  const I = progInfo(); if (!I || S.active) return '';
+  if (I.over) return `<a class="card" href="#/program" style="display:block"><b>${I.d.icon} ${esc(I.d.name)}</b><div class="sub">Đã hết thời gian chương trình. Xem kết quả của bạn.</div></a>`;
+  const nd = I.d.days.length;
+  return `<a class="card" href="#/program" style="display:block"><div class="row"><b class="sp">${I.d.icon} ${esc(I.d.name)} · Tuần ${I.wi}/${I.n}</b><span class="chip ${I.plan.deload ? 'good' : 'info'}">${esc(I.plan.t)}</span></div><div class="sub">Buổi tạ: ${I.doneDays.filter(Boolean).length}/${nd} · Cardio: ${I.cm}/${I.plan.cm} phút · RPE mục tiêu ${I.plan.rpe}</div></a>`;
+}
+function programNote(routineId) {
+  const I = progInfo(); if (!I || I.over || !I.d.days.includes(routineId)) return '';
+  return `<div class="hint">📅 ${esc(I.d.name)}, tuần ${I.wi} (${esc(I.plan.t)}): ${esc(I.plan.sets)}, RPE mục tiêu ${esc(I.plan.rpe)}. ${esc(I.plan.tip)}${I.plan.deload ? ' Giảm khoảng 10% tạ.' : ''}</div>`;
+}
+function vProgram() {
+  const I = progInfo();
+  if (!I) return `${head('Chương trình 4–8 tuần', '#/train')}<div class="sub">Chọn một chương trình có lộ trình từng tuần: số set, mức RPE, cardio mục tiêu và tuần nhẹ. App tự theo dõi bạn đã tập đủ chưa.</div>${PROGRAMS.map(p => `<div class="card"><div class="row"><h3 class="sp">${p.icon} ${esc(p.name)}</h3><span class="chip">${p.wk.length} tuần</span></div><div class="sub">${esc(p.desc)}</div><div class="sub mt">${p.days.length} buổi tạ mỗi tuần: ${p.days.map(id => esc((S.routines.find(r => r.id === id) || (PACKS.flatMap(k => k.routines).find(r => r.id === id)) || { name: id }).name)).join(', ')}</div><button class="btn pri block mt" data-a="progStart" data-id="${p.id}">Bắt đầu chương trình này</button></div>`).join('')}
+  <div class="sub mt">Chương trình mang tính hướng dẫn chung. Nếu bạn có bệnh nền (acid uric cao, gan nhiễm mỡ, tim mạch, khớp), hãy hỏi bác sĩ về cường độ phù hợp.</div>`;
+  const { d, wi, n, plan } = I, names = id => (S.routines.find(r => r.id === id) || { name: id }).name;
+  if (I.over) { const f = S.body.filter(b => b.weight).sort((a, b) => a.date - b.date), w0 = f.filter(b => b.date <= S.program.start + DAY).pop() || f[0], w1 = f[f.length - 1], all = S.sessions.filter(x => x.date >= S.program.start && d.days.includes(x.routineId)).length, want = d.days.length * n;
+    return `${head('Chương trình 4–8 tuần', '#/train')}<div class="card hero"><h3>${d.icon} Hoàn thành ${esc(d.name)}!</h3><div class="sub">${all}/${want} buổi tạ theo kế hoạch (${Math.round(all / want * 100)}%).${w0 && w1 && w0 !== w1 ? ` Cân nặng ${w0.weight} → ${w1.weight} kg (${w1.weight - w0.weight > 0 ? '+' : ''}${round(w1.weight - w0.weight, 1)} kg).` : ''}</div></div><div class="sub">Hãy đo lại cân, mỡ cơ thể và vòng eo ở Tiến độ → Cơ thể để so sánh với lúc bắt đầu.</div><button class="btn pri block mt" data-a="progEnd">Kết thúc và chọn chương trình khác</button>`; }
+  const pct = Math.round((wi - 1) / n * 100);
+  return `${head('Chương trình 4–8 tuần', '#/train')}<div class="card"><div class="row"><h3 class="sp">${d.icon} ${esc(d.name)}</h3><span class="chip ${plan.deload ? 'good' : 'info'}">Tuần ${wi}/${n}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="sub">${esc(plan.t)}${plan.deload ? ' (tuần nhẹ, giảm khoảng 10% tạ)' : ''}</div></div>
+  <h2>Tuần này</h2><div class="card">${d.days.map((id, i) => `<div class="item"><span style="font-size:20px">${I.doneDays[i] ? '✅' : '⬜'}</span><div class="sp"><b>${esc(names(id))}</b><div class="sub">${esc(plan.sets)} · RPE mục tiêu ${esc(plan.rpe)}</div></div>${I.doneDays[i] ? '' : `<button class="btn sm pri" data-a="start" data-id="${id}">Tập</button>`}</div>`).join('')}
+  <div class="item"><span style="font-size:20px">${I.cm >= plan.cm ? '✅' : '⬜'}</span><div class="sp"><b>Cardio: ${I.cm}/${plan.cm} phút</b><div class="sub">${esc(plan.cardio)}</div></div><a class="btn sm" href="#/cardio">Ghi</a></div></div>
+  <div class="hint">💡 ${esc(plan.tip)}</div>
+  <div class="sub mt">Bỏ lỡ buổi nào thì bạn có thể tập bù trong tuần đó, đừng gộp thêm vào tuần sau.</div><div class="row mt"><a class="btn sm" href="#/c25k">🏃 Chạy bộ C25K</a><a class="btn sm" href="#/interval">⏱ Interval</a><span class="sp"></span><button class="btn sm danger" data-a="progEnd">Dừng chương trình</button></div>`;
+}
+setInterval(sqTick, 500);
 
 /* ---------- Đồng hồ nghỉ ---------- */
 let rest = null, actx = null;
@@ -829,6 +935,7 @@ function vInsights() {
   const lifts = {}; ss.forEach(s => s.exs.forEach(e => { const ex = exOf(e.id); if (ex.type === 'time' || !e.sets.length) return; (lifts[e.id] = lifts[e.id] || []).push({ d: s.date, v: Math.max(...e.sets.map(z => e1rm(z.w, z.r))) }); }));
   const multi = Object.entries(lifts).filter(([, l]) => l.length >= 2).map(([id, l]) => ({ id, n: l.length, pct: (l[l.length - 1].v / l[0].v - 1) * 100, l }));
   const up = multi.filter(x => x.pct > 1).sort((a, b) => b.pct - a.pct).slice(0, 3);
+  { const rs = S.sessions.filter(x => x.date > now - 14 * DAY).flatMap(x => x.exs.flatMap(e => (e.sets || []).map(z => z.rpe).filter(v => v > 0))); if (rs.length >= 10) { const av = rs.reduce((p, q) => p + q, 0) / rs.length; if (av >= 9) add('warn', 'Bạn thường tập sát giới hạn', `RPE trung bình 2 tuần qua là ${round(av, 1)}. Tập quá sát giới hạn liên tục dễ gây mệt và chấn thương. Hãy giữ phần lớn set ở RPE 7–8 và chỉ đẩy sát giới hạn ở set cuối của bài chính.`); else if (av <= 6.5) add('info', 'Bạn có thể tập nặng hơn', `RPE trung bình 2 tuần qua chỉ ${round(av, 1)}. Nếu kỹ thuật tốt, thử tăng tạ hoặc reps để set cuối đạt RPE 7–8.`); } }
   plateaus().slice(0, 2).forEach(x => add('info', 'Bài đang chững lại: ' + exOf(x.id).name.replace(/ \(.*/, ''), `${x.n} buổi trong 8 tuần, 4 buổi gần nhất chưa vượt mức tốt nhất trước đó (ước tính 1RM ${x.best}). Thử: ngủ đủ và đạm đủ; đổi dải reps (ví dụ 6–8 thay 10–12) hoặc thêm 1 set; đổi biến thể; nếu mệt kéo dài thì làm tuần nhẹ.`));
   if (up.length) add('good', 'Bài đang tiến bộ nhanh', up.map(x => `${exOf(x.id).name.replace(/ \(.*/, '')} +${round(x.pct, 1)}% (${x.n} buổi)`).join('; ') + '.');
   const stall = multi.filter(x => x.n >= 4 && Math.max(...x.l.slice(-3).map(z => z.v)) <= Math.max(...x.l.slice(0, -3).map(z => z.v)) + 0.01);
@@ -908,7 +1015,7 @@ function vInsights() {
   if (runs8.length >= 3) charts.push(`<h2>Pace chạy theo buổi (phút/km, thấp là nhanh)</h2><div class="card">${lineChart(runs8.map(c => ({ x: fmtD(c.date), y: round(c.min / c.km, 2) })))}</div>`);
   const stp = weeksBack(8).map((t, i, a) => ({ label: fmtD(t), v: cs.filter(c => c.date >= t && c.date < t + 7 * DAY).reduce((u, c) => u + stepsOf(c), 0) / 1000, cur: i === a.length - 1 }));
   if (stp.some(x => x.v > 0)) charts.push(`<h2>Bước chân ước tính mỗi tuần (nghìn bước)</h2><div class="card">${barChart(stp, 'k')}<div class="sub">Tính từ quãng đường cardio đi bộ và chạy, không gồm bước đi trong ngày.</div></div>`);
-  return `<h2>Chỉ số chính</h2>${kp}${unlock}<h2>Nhận định của chuyên gia</h2>${cards || '<div class="empty">Chưa có nhận định.</div>'}<div class="sub" style="margin:6px 4px">Nhận định dựa trên quy tắc phổ biến trong huấn luyện và dinh dưỡng thể thao, mang tính tham khảo, không thay thế tư vấn y tế hay huấn luyện viên.</div>${charts.join('')}`;
+  return `<h2>Chỉ số chính</h2>${kp}${unlock}${setsCard()}<h2>Nhận định của chuyên gia</h2>${cards || '<div class="empty">Chưa có nhận định.</div>'}<div class="sub" style="margin:6px 4px">Nhận định dựa trên quy tắc phổ biến trong huấn luyện và dinh dưỡng thể thao, mang tính tham khảo, không thay thế tư vấn y tế hay huấn luyện viên.</div>${charts.join('')}`;
 }
 
 /* ---------- Purin, gợi ý "Ăn gì tiếp?", ghi nhanh ---------- */
@@ -1546,7 +1653,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1768,6 +1875,19 @@ const A = {
   nxMeal(el) { NX.meal = el.dataset.m; rerender(); },
   nxTog(el) { const k = el.dataset.k, cur = k === 'purine' ? (NX.purine === null ? purineOn() : NX.purine) : k === 'fry' ? (NX.fry === null ? fattyLiver() : NX.fry) : (NX.sugar === null ? !!S.profile.noSugar : NX.sugar); NX[k] = !cur; rerender(); },
   nxBoth(el) { const l = (S.food[dk()] = S.food[dk()] || []); [el.dataset.a1, el.dataset.b1].forEach(n => { const f = FMAP().get(n); if (!f) return; l.push({ n: f.n, k: f.k, p: f.p, t: nowT(), q: 1, ...(f.g ? { sg: f.g, gr: f.g, ...(f.ml ? { ml: 1 } : {}) } : {}) }); (S.lastQty = S.lastQty || {})[f.n] = { q: 1 }; }); save(); toast('Đã thêm cả hai'); rerender(); },
+  setsWk(el) { SETW = +el.dataset.v; rerender(); },
+  sqGo() { const C = S.c25k; const sg = c25kSegs(C.idx); if (!sg) return; sqStart(`Tuần ${Math.floor(C.idx / 3) + 1} · Buổi ${C.idx % 3 + 1}`, sg, { idx: C.idx }); rerender(); },
+  sqPause() { if (!SQ) return; if (SQ.paused) { SQ.end = Date.now() + SQ.left * 1000; SQ.paused = false; } else { SQ.left = Math.max(1, Math.ceil((SQ.end - Date.now()) / 1000)); SQ.paused = true; } rerender(); },
+  sqStop() { if (!confirm('Dừng buổi chạy này?')) return; sqEnd(); SQ = null; rerender(); },
+  sqDiscard() { SQ = null; rerender(); },
+  sqSave() { const m = SQ.meta, km = Math.max(0, num($('#sq-km') && $('#sq-km').value)), mins = Math.max(1, Math.round(SQ.segs.reduce((a, x) => a + x.s, 0) / 60)), st = strideOf('run');
+    S.cardio.push({ id: uid(), date: SQ.start, type: 'run', km: round(km, 2), min: mins, steps: st ? Math.round(km * 1000 / st) : 0, src: 'c25k' }); S.cardio.sort((a, b) => a.date - b.date);
+    S.c25k.log.push({ idx: m.idx, date: SQ.start }); S.c25k.idx = Math.max(S.c25k.idx, m.idx + 1); SQ = null; save(); toast('Đã lưu buổi chạy'); rerender(); },
+  c25kBack() { S.c25k.idx = Math.max(0, S.c25k.idx - 1); save(); rerender(); },
+  c25kSkip() { S.c25k.idx = Math.min(C25K_WEEKS.length * 3, S.c25k.idx + 1); save(); rerender(); },
+  c25kReset() { if (confirm('Đặt lại chương trình về tuần 1?')) { S.c25k = { idx: 0, log: [] }; save(); rerender(); } },
+  progStart(el) { const d = PROGRAMS.find(p => p.id === el.dataset.id); if (!d) return; d.packs.forEach(addPack); const t = new Date(); t.setHours(0, 0, 0, 0); S.program = { id: d.id, start: t.getTime() }; save(); toast('Đã bắt đầu ' + d.name); rerender(); },
+  progEnd() { if (confirm('Dừng chương trình này?')) { S.program = null; save(); rerender(); } },
   ivStart() { IV.done = false; ivStart(); rerender(); },
   ivStop() { ivStop(); rerender(); },
   ivPre(el) { const p = IVP[+el.dataset.i]; IV.work = p[1]; IV.rest = p[2]; IV.rounds = p[3]; rerender(); },

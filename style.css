@@ -71,3 +71,4 @@ textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var
 .bb-lab{display:flex;font-size:10px;color:var(--mut);text-align:center}.bb-lab span{flex:1}
 .rt{width:100%;border-collapse:collapse;font-size:12px}.rt th,.rt td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}.rt th{color:var(--mut);font-weight:600}
 @media print{.rt{font-size:10px}h2{margin-top:12px}}
+.setrow.rpe{grid-template-columns:22px 1fr 1fr 54px 40px 26px;gap:6px}.setrow select{padding:9px 0;text-align:center;border-radius:12px;width:100%}
