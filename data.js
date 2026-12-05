@@ -1052,3 +1052,55 @@ const BC_FIELDS = [
   ['fat', 'Mỡ cơ thể', '%', 3, 60], ['water', 'Lượng nước', '%', 30, 80], ['muscle', 'Cơ bắp', 'kg', 10, 100], ['bone', 'Khối lượng xương', 'kg', 0.5, 8],
   ['prot', 'Protein', '%', 5, 40], ['visc', 'Mỡ nội tạng', '', 1, 59], ['bmr', 'Trao đổi chất cơ bản (BMR)', 'kcal', 500, 4000], ['bage', 'Tuổi cơ thể', 'tuổi', 10, 90], ['score', 'Điểm cơ thể', '', 0, 100],
 ];
+
+// Chạy bộ cho người mới theo mô hình Couch to 5K (9 tuần, 3 buổi/tuần). j = chạy chậm, w = đi bộ nhanh; số là phút.
+// Mỗi tuần là 1 mảng 3 buổi; mỗi buổi là danh sách [loại, phút]. App tự thêm 5 phút đi bộ khởi động và 5 phút thả lỏng.
+const C25K_WEEKS = (() => {
+  const rep = (a, n) => Array.from({ length: n }, () => a).flat();
+  const same = r => [r, r, r];
+  return [
+    same(rep([['j', 1], ['w', 1.5]], 8)),
+    same(rep([['j', 1.5], ['w', 2]], 6)),
+    same(rep([['j', 1.5], ['w', 1.5], ['j', 3], ['w', 3]], 2)),
+    same([['j', 3], ['w', 1.5], ['j', 5], ['w', 2.5], ['j', 3], ['w', 1.5], ['j', 5]]),
+    [[['j', 5], ['w', 3], ['j', 5], ['w', 3], ['j', 5]], [['j', 8], ['w', 5], ['j', 8]], [['j', 20]]],
+    [[['j', 5], ['w', 3], ['j', 8], ['w', 3], ['j', 5]], [['j', 10], ['w', 3], ['j', 10]], [['j', 25]]],
+    same([['j', 25]]), same([['j', 28]]), same([['j', 30]]),
+  ];
+})();
+
+// Chương trình 4–8 tuần. days = id buổi tập (theo thứ tự trong tuần); packs = chương trình mẫu cần có; wk = kế hoạch từng tuần.
+const PROGRAMS = [
+  { id: 'cut8', icon: '🔥', name: 'Giảm mỡ 8 tuần', goal: 'giam-mo', packs: ['weights'], days: ['push', 'pull', 'legs'],
+    desc: 'Tạ 3 buổi mỗi tuần (Đẩy, Kéo, Chân và Core) kết hợp cardio nhẹ. Tăng dần khối lượng, có tuần nhẹ ở tuần 4 và tuần 8.',
+    wk: [
+      { t: 'Làm quen', sets: '2 set mỗi bài', rpe: '6–7', cm: 50, cardio: '2 buổi đi bộ nhanh 25 phút', tip: 'Học đúng kỹ thuật, dừng cách giới hạn 3–4 reps.' },
+      { t: 'Làm quen', sets: '2–3 set mỗi bài', rpe: '6–7', cm: 60, cardio: '2 buổi đi bộ nhanh 30 phút', tip: 'Ghi RPE từng set để app tự gợi ý tạ.' },
+      { t: 'Tăng dần', sets: '3 set mỗi bài', rpe: '7–8', cm: 60, cardio: '2 buổi 30 phút (đi bộ nhanh hoặc đạp xe)', tip: 'Thử tăng tạ nhẹ nếu RPE dưới 7.' },
+      { t: 'Tuần nhẹ', sets: '2 set mỗi bài', rpe: '6', cm: 40, cardio: '2 buổi đi bộ 20 phút', tip: 'Giảm khoảng 10% tạ để cơ và khớp phục hồi.', deload: 1 },
+      { t: 'Tăng cường', sets: '3 set mỗi bài', rpe: '8', cm: 70, cardio: '2 buổi 35 phút, một buổi có 6 lần nhanh 1 phút xen 2 phút nhẹ', tip: 'Bắt đầu tuần mới với tạ cao hơn tuần 3.' },
+      { t: 'Tăng cường', sets: '3 set mỗi bài', rpe: '8', cm: 70, cardio: '2 buổi 35 phút', tip: 'Giữ đạm đủ và ngủ đủ 7 giờ.' },
+      { t: 'Đỉnh', sets: '3–4 set bài lớn', rpe: '8–9 ở set cuối', cm: 80, cardio: '2 buổi 40 phút', tip: 'Tuần nặng nhất. Nếu mệt, giữ 3 set.' },
+      { t: 'Tuần nhẹ và đánh giá', sets: '2 set mỗi bài', rpe: '6', cm: 40, cardio: '2 buổi đi bộ 20 phút', tip: 'Đo lại cân, mỡ cơ thể, vòng eo và so với tuần 1.', deload: 1 },
+    ] },
+  { id: 'tone8', icon: '✨', name: 'Săn chắc tại nhà 8 tuần', goal: 'recomp', packs: ['home', 'cardio'], days: ['w-glutes', 'w-upper', 'w-core'],
+    desc: 'Ít dụng cụ: mông và đùi, thân trên với dây kháng lực, core và cardio nhẹ. Hợp khi bạn tập ở nhà.',
+    wk: [
+      { t: 'Làm quen', sets: '2 set mỗi bài', rpe: '6–7', cm: 40, cardio: '1–2 buổi cardio nhẹ tại nhà', tip: 'Chú trọng kỹ thuật và hơi thở.' },
+      { t: 'Làm quen', sets: '2–3 set mỗi bài', rpe: '6–7', cm: 50, cardio: '2 buổi cardio nhẹ tại nhà', tip: 'Tăng số lần lặp trước khi tăng độ khó.' },
+      { t: 'Tăng dần', sets: '3 set mỗi bài', rpe: '7–8', cm: 60, cardio: '2 buổi 25–30 phút', tip: 'Thêm dây kháng lực mạnh hơn hoặc nhịp chậm hơn.' },
+      { t: 'Tuần nhẹ', sets: '2 set mỗi bài', rpe: '6', cm: 40, cardio: '2 buổi nhẹ 20 phút', tip: 'Nghỉ ngơi chủ động: đi bộ, yoga.', deload: 1 },
+      { t: 'Tăng cường', sets: '3 set mỗi bài', rpe: '8', cm: 60, cardio: '2 buổi 30 phút, thử plank dance 15 phút', tip: 'Thêm 2–3 reps mỗi set so với tuần 3.' },
+      { t: 'Tăng cường', sets: '3 set mỗi bài', rpe: '8', cm: 60, cardio: '2 buổi 30 phút', tip: 'Giữ ngủ đủ và uống đủ nước.' },
+      { t: 'Đỉnh', sets: '3–4 set', rpe: '8–9 ở set cuối', cm: 70, cardio: '2 buổi 35 phút', tip: 'Tuần khó nhất, giữ kỹ thuật đẹp.' },
+      { t: 'Tuần nhẹ và đánh giá', sets: '2 set mỗi bài', rpe: '6', cm: 40, cardio: '2 buổi nhẹ 20 phút', tip: 'Chụp ảnh, đo lại số đo so với tuần 1.', deload: 1 },
+    ] },
+  { id: 'start4', icon: '🌱', name: 'Khởi động 4 tuần', goal: 'recomp', packs: ['home'], days: ['w-full', 'w-glutes', 'w-upper'],
+    desc: 'Dành cho người mới hoặc quay lại tập sau thời gian nghỉ: tập toàn thân nhẹ, đi bộ tăng dần, tạo thói quen.',
+    wk: [
+      { t: 'Làm quen', sets: '2 set mỗi bài', rpe: '5–6', cm: 60, cardio: 'Đi bộ nhanh 20 phút, 3 ngày', tip: 'Mục tiêu là tập đều, không cần nặng.' },
+      { t: 'Xây thói quen', sets: '2 set mỗi bài', rpe: '6', cm: 75, cardio: 'Đi bộ nhanh 25 phút, 3 ngày', tip: 'Tập cùng giờ mỗi ngày để dễ duy trì.' },
+      { t: 'Tăng dần', sets: '2–3 set mỗi bài', rpe: '6–7', cm: 90, cardio: 'Đi bộ nhanh 30 phút, 3 ngày', tip: 'Thử tăng nhẹ độ khó nếu quá dễ.' },
+      { t: 'Củng cố', sets: '3 set mỗi bài', rpe: '7', cm: 90, cardio: 'Đi bộ nhanh 30 phút, 3 ngày', tip: 'Chuyển tiếp sang chương trình Giảm mỡ hoặc Săn chắc 8 tuần.' },
+    ] },
+];
