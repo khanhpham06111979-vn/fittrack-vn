@@ -129,7 +129,7 @@ const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋�
 function drawNav(route) {
   $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', next: 'food', adapt: 'food', window: 'food', doctor: 'profile' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', next: 'food', adapt: 'food', interval: 'train', window: 'food', doctor: 'profile' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -156,7 +156,7 @@ function vHome() {
     <div class="row mt"><button class="btn" data-a="start" data-id="${nx.id}">Bắt đầu</button><a class="btn" href="#/train" style="background:transparent;color:var(--acc-ink);border:1px solid var(--acc-ink)">Chọn buổi khác</a></div></div>`;
   }
   return `<div class="sub">${hi}${p.name ? ', ' + esc(p.name) : ''}</div><h1>Hôm nay</h1>${top}
-  ${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}
+  ${readyCard()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}
   <h2>Tuần này</h2><div class="card"><div class="row"><div class="dots">${dots}</div><span class="sp"></span><b>${w.sessions}/${p.weeklyGoal} buổi tạ</b></div>
   <div class="sub mt">Chạy/cardio: ${round(w.km, 1)} km · ${Math.round(w.cardioMin)} phút · Chuỗi tuần đạt mục tiêu: ${weekStreak()} 🔥</div></div>
   <h2>Dinh dưỡng hôm nay</h2><a class="card" href="#/food" style="display:block"><div class="row"><b>${Math.round(ft.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><b>${Math.round(ft.p)}</b><span class="sub">/ ${t.protein}g đạm</span></div>
@@ -214,7 +214,7 @@ function vTrain() {
   }).join('');
   const hist = [...S.sessions].reverse().slice(0, 8).map(s => `<div class="item"><div class="sp"><b>${esc(s.name)}</b><div class="sub">${fmtD(s.date)} ${new Date(s.date).toTimeString().slice(0, 5)} · ${Math.round(s.dur / 60)} phút · ${Math.round(s.vol)} kg tổng tạ${s.feel ? ' · ' + ['😫', '😐', '🙂', '💪'][s.feel - 1] : ''}</div>${s.note ? `<div class="sub">📝 ${esc(s.note)}</div>` : ''}<input type="datetime-local" class="tin" data-in="stime" data-id="${s.id}" value="${dtl(s.date)}" max="${dtl(Date.now())}" aria-label="Giờ bắt đầu"></div><button class="x" data-a="delSession" data-id="${s.id}" aria-label="Xoá">✕</button></div>`).join('');
   return `${head('Tập luyện')}${S.active ? `<div class="banner row"><span class="sp"><b>Đang tập: ${esc(S.active.name)}</b></span><a class="btn pri sm" href="#/workout">Tiếp tục</a></div>` : ''}
-  <div class="sub">Tập lúc nào rảnh cũng được: app gợi ý buổi kế tiếp theo vòng Đẩy → Kéo → Chân.</div>${rs}
+  <div class="sub">Tập lúc nào rảnh cũng được: app gợi ý buổi kế tiếp theo vòng Đẩy → Kéo → Chân.</div><a class="btn block mt" href="#/interval">⏱ Đồng hồ interval (plank dance, cardio)</a>${rs}
   <a class="btn block mt" href="#/routine/new">+ Tạo buổi tập mới</a><button class="btn block mt" data-a="packOpen">📚 Thêm chương trình mẫu</button>
   <div class="grid2 mt"><a class="btn" href="#/cardio">🏃 Cardio / chạy bộ</a><a class="btn" href="#/exercises">📚 Thư viện bài</a></div>
   <h2>Lịch sử gần đây</h2><div class="card">${hist || '<div class="empty">Chưa có buổi tập nào.</div>'}</div>`;
@@ -256,7 +256,7 @@ function vWorkout() {
     const ex = exOf(e.id), last = lastSessionOf(e.id), tm = ex.type === 'time';
     const lastTxt = last ? last.sets.map(s => tm ? s.r + 's' : (s.w ? s.w + '×' : '') + s.r).join(' · ') : 'chưa có dữ liệu';
     return `<div class="card"><div class="row"><div class="sp"><h3>${esc(ex.name)}</h3><div class="sub">${esc(ex.g)} · mục tiêu ${ex.min}–${ex.max}${tm ? ' giây' : ' reps'}</div></div><button class="x" data-a="rmEx" data-i="${i}" aria-label="Bỏ bài">🗑</button></div>
-    <div class="sub mt">Lần trước: ${esc(lastTxt)}</div>${e.hint ? `<div class="hint">⬆ ${esc(e.hint)}</div>` : ''}
+    <div class="sub mt">Lần trước: ${esc(lastTxt)}</div>${(i === 0 || ex.big) && !tm && !ex.fixed && last ? warmupTxt(ex, Math.max(...last.sets.map(z => z.w))) : ''}${e.hint ? `<div class="hint">⬆ ${esc(e.hint)}</div>` : ''}
     <details><summary class="sub" style="cursor:pointer">Cách tập</summary>${ex.img ? `<img src="${ex.img}" alt="${esc(ex.name)}" style="width:100%;max-width:240px;border-radius:12px;margin:8px 0;display:block" loading="lazy">` : ''}<div class="sub">${esc(ex.cue || '')}</div></details>
     <div class="setrow ${tm ? 'time' : ''} sub"><span></span>${tm ? '' : '<span>kg</span>'}<span>${tm ? 'giây' : 'reps'}</span><span></span><span></span></div>
     ${e.sets.map((s, j) => `<div class="setrow ${tm ? 'time' : ''}"><span class="n">${j + 1}</span>
@@ -294,6 +294,99 @@ function finishWorkout() {
   ${prs.length ? `<div class="banner mt">🏆 Kỷ lục mới: ${prs.map(esc).join(', ')}</div>` : ''}
   <div class="sub mt">Nhớ ăn đủ đạm trong 1–2 giờ tới và uống nước.</div><button class="btn pri block mt" data-a="closeDone">Xong</button>`);
 }
+
+/* ---------- Huấn luyện: phục hồi, chững lại, khởi động, interval ---------- */
+const MUS = ['Ngực', 'Lưng', 'Vai', 'Chân', 'Mông', 'Tay trước', 'Tay sau', 'Core'];
+const gOf = g => g === 'Bắp chân' ? 'Chân' : g;
+function recovery() {
+  const now = Date.now(), out = {}; MUS.forEach(g => out[g] = Infinity);
+  S.sessions.forEach(s => { if (s.date > now) return; const gs = new Set(); s.exs.forEach(e => { if (e.sets && e.sets.length) gs.add(gOf((exOf(e.id) || {}).g)); }); gs.forEach(g => { if (g in out) out[g] = Math.min(out[g], (now - s.date) / 36e5); }); });
+  return out;
+}
+function readiness() {
+  const now = Date.now(), why = []; let pts = 0, known = false;
+  const sl = [...S.sleep].sort((a, b) => b.wake - a.wake)[0];
+  if (sl && now - sl.wake < 36 * 36e5) { known = true; const h = slDur(sl);
+    if (h < 6) { pts -= 2; why.push(`Đêm qua ngủ ${durStr(h)}, dưới 6 giờ: cơ thể phục hồi kém.`); } else if (h < 7) { pts -= 1; why.push(`Đêm qua ngủ ${durStr(h)}, hơi ít.`); } else why.push(`Đêm qua ngủ ${durStr(h)}: tốt cho phục hồi.`);
+    if (sl.q && sl.q <= 2) { pts -= 1; why.push('Chất lượng giấc ngủ thấp.'); } }
+  const ss = [...S.sessions].sort((a, b) => a.date - b.date);
+  if (ss.length) { known = true;
+    const d7 = ss.filter(s => s.date > now - 7 * DAY).length, prev = ss.filter(s => s.date <= now - 7 * DAY && s.date > now - 28 * DAY).length / 3;
+    if (prev >= 1 && d7 >= 4 && d7 > prev * 1.5) { pts -= 1; why.push(`7 ngày qua tập ${d7} buổi, nhiều hơn mức quen thuộc (${round(prev, 1)} buổi/tuần).`); }
+    if ([0, 1, 2].every(i => ss.some(s => dk(s.date) === dk(now - i * DAY)))) { pts -= 1; why.push('Đã tập 3 ngày liên tiếp.'); }
+    const last = ss[ss.length - 1]; if (now - last.date < 2 * DAY && last.feel === 1) { pts -= 1; why.push('Buổi gần nhất bạn thấy mệt.'); } }
+  if (deloadActive()) why.push('Đang trong tuần nhẹ: tập vừa sức.');
+  if (!known) return null;
+  const lvl = pts >= 0 ? 'good' : pts === -1 ? 'ok' : 'low';
+  return { lvl, pts, why, label: { good: 'Sẵn sàng tập tốt', ok: 'Nên tập vừa phải', low: 'Nên tập nhẹ hoặc nghỉ' }[lvl] };
+}
+function recommendRoutine() {
+  const rec = recovery(); let best = null;
+  S.routines.forEach(r => {
+    const w = {}; r.ex.forEach(e => { const g = gOf((exOf(e.id) || {}).g); if (g in rec) w[g] = (w[g] || 0) + (e.sets || 1); });
+    const gs = Object.keys(w); if (!gs.length) return; const tot = gs.reduce((t, g) => t + w[g], 0);
+    const fresh = gs.reduce((t, g) => t + w[g] * Math.min(1, rec[g] / 48), 0) / tot, min = Math.min(...gs.map(g => rec[g]));
+    const sc = fresh + (min >= 24 ? 0.05 : -0.1) + Math.min(0.1, (Date.now() - lastDoneOf(r.id)) / DAY / 100);
+    if (!best || sc > best.sc) best = { r, sc, tired: gs.filter(g => rec[g] < 48), ready: gs.filter(g => rec[g] >= 48) };
+  });
+  return best;
+}
+function readyCard() {
+  if (S.active || S.sessions.length < 2) return '';
+  const R = readiness(), rec = recovery(), best = recommendRoutine(), nx = nextRoutine();
+  const chip = g => { const h = rec[g]; if (!isFinite(h)) return ''; const c = h < 24 ? '#EF4444' : h < 48 ? '#F59E0B' : '#84CC16'; return `<span class="chip" style="background:color-mix(in srgb,${c} 24%,var(--card));margin:0 4px 4px 0">${g} · ${h < 48 ? Math.round(h) + ' giờ' : Math.floor(h / 24) + ' ngày'}</span>`; };
+  const chips = MUS.map(chip).join('');
+  const rc = best && R && R.lvl === 'low' ? `<div class="sub mt">Hôm nay hợp với đi bộ nhẹ, yoga hoặc giãn cơ hơn là tạ nặng.</div>` : best ? `<div class="row mt"><div class="sp"><b>Theo độ phục hồi: ${esc(best.r.name)}</b><div class="sub">${best.tired.length ? 'Còn đang hồi phục: ' + best.tired.join(', ') + '.' : 'Các nhóm cơ chính đều đã nghỉ đủ 48 giờ.'}${nx && nx.id !== best.r.id ? ' (khác gợi ý theo vòng ở trên)' : ''}</div></div><button class="btn sm" data-a="start" data-id="${best.r.id}">Tập</button></div>` : '';
+  if (!R && !chips) return '';
+  return `<div class="card"><div class="row"><b class="sp">💪 Độ sẵn sàng hôm nay</b>${R ? `<span class="chip ${R.lvl === 'good' ? 'good' : R.lvl === 'ok' ? 'info' : 'warn'}">${R.label}</span>` : ''}</div>
+  ${R ? `<ul class="sub" style="margin:8px 0 0;padding-left:18px">${R.why.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+  <div class="mt">${chips}</div><div class="sub">Màu: đỏ dưới 24 giờ, vàng 24–48 giờ, xanh từ 48 giờ kể từ lần tập gần nhất của nhóm cơ đó.</div>${rc}
+  <div class="sub mt">Gợi ý tham khảo từ giấc ngủ và lịch tập, không phải chẩn đoán. Đau khớp hoặc chóng mặt thì nghỉ.</div></div>`;
+}
+function plateaus() {
+  const out = [], from = Date.now() - 56 * DAY, by = {};
+  [...S.sessions].sort((a, b) => a.date - b.date).filter(s => s.date >= from).forEach(s => s.exs.forEach(e => { const ex = exOf(e.id); if (!ex || ex.type === 'time' || ex.fixed || !e.sets || !e.sets.length) return; (by[e.id] = by[e.id] || []).push(Math.max(...e.sets.map(z => e1rm(z.w, z.r)))); }));
+  for (const id in by) { const a = by[id]; if (a.length < 5) continue; const prior = Math.max(...a.slice(0, -4)); if (Math.max(...a.slice(-4)) <= prior * 1.005) out.push({ id, n: a.length, best: round(prior, 1) }); }
+  return out;
+}
+function warmupTxt(ex, mw) {
+  if (!(mw >= 15)) return ''; const t = ex.type === 'db' ? dbTotals() : null;
+  const rd = x => t && t.length ? t.reduce((b, v) => Math.abs(v - x) < Math.abs(b - x) ? v : b, t[0]) : Math.round(x / 2.5) * 2.5;
+  const st = [[0.5, 8], [0.7, 5], [0.85, 3]].map(([p, r]) => `${rd(mw * p)} kg × ${r}`);
+  return `<div class="sub">🔥 Khởi động gợi ý: ${st.join(' → ')} rồi vào set chính ${mw} kg. Nghỉ 30–60 giây giữa các set khởi động.</div>`;
+}
+/* Đồng hồ interval */
+let IV = { work: 30, rest: 20, rounds: 10, type: 'dance', on: false };
+const IVP = [['Tabata 20/10 × 8', 20, 10, 8], ['Plank dance 30/20 × 10', 30, 20, 10], ['Cardio nhẹ 40/20 × 6', 40, 20, 6], ['Sức bền 45/15 × 8', 45, 15, 8]];
+function ivTotal() { return (IV.work + IV.rest) * IV.rounds - IV.rest; }
+function ivStart() { IV.on = true; IV.phase = 'ready'; IV.round = 1; IV.start = Date.now(); IV.end = Date.now() + 5000; IV.beeped = 0; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => IV.lock = l).catch(() => {}); } catch (e) {} ivDraw(); }
+function ivStop() { IV.on = false; IV.done = false; try { IV.lock && IV.lock.release(); } catch (e) {} IV.lock = null; }
+function ivTick() {
+  if (!IV.on || IV.done) return; const left = Math.ceil((IV.end - Date.now()) / 1000);
+  if (left <= 3 && left > 0 && IV.beeped !== left + IV.phase + IV.round) { IV.beeped = left + IV.phase + IV.round; beep(); }
+  if (left <= 0) {
+    if (IV.phase === 'ready') { IV.phase = 'work'; IV.end = Date.now() + IV.work * 1000; }
+    else if (IV.phase === 'work') { if (IV.round >= IV.rounds) { IV.done = true; IV.on = false; beep(); try { IV.lock && IV.lock.release(); } catch (e) {} } else if (IV.rest > 0) { IV.phase = 'rest'; IV.end = Date.now() + IV.rest * 1000; } else { IV.round++; IV.end = Date.now() + IV.work * 1000; } }
+    else { IV.round++; IV.phase = 'work'; IV.end = Date.now() + IV.work * 1000; }
+    if (!IV.done) beep(); rerender(); return;
+  }
+  ivDraw();
+}
+function ivDraw() { const b = $('#iv-box'); if (!b || !IV.on) return; const left = Math.max(0, Math.ceil((IV.end - Date.now()) / 1000)); b.innerHTML = ivBox(left); }
+function ivBox(left) {
+  const ph = { ready: ['Chuẩn bị', '#F59E0B'], work: ['TẬP', 'var(--acc)'], rest: ['NGHỈ', '#3B82F6'] }[IV.phase];
+  return `<div style="text-align:center;padding:18px 0"><div class="sub">Vòng ${IV.round}/${IV.rounds}</div><div style="font-size:30px;font-weight:800;color:${ph[1]}">${ph[0]}</div><div style="font-size:84px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1">${left}</div></div>`;
+}
+function vInterval() {
+  const done = IV.done, mins = Math.max(1, Math.round(ivTotal() / 60));
+  const body = IV.on ? `<div class="card"><div id="iv-box">${ivBox(Math.max(0, Math.ceil((IV.end - Date.now()) / 1000)))}</div><button class="btn block danger" data-a="ivStop">Dừng</button></div>`
+    : done ? `<div class="card"><h3>Hoàn thành! 🎉</h3><div class="sub">${IV.rounds} vòng, khoảng ${mins} phút.</div><label>Lưu vào cardio với loại</label><select data-in="ivtype">${CARDIO_TYPES.map(t => `<option value="${t.id}" ${IV.type === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select><div class="grid2 mt"><button class="btn pri" data-a="ivSave">Lưu buổi này</button><button class="btn" data-a="ivStop">Bỏ qua</button></div></div>`
+    : `<div class="card"><div class="sub">Chọn nhanh</div><div class="tabs">${IVP.map((p, i) => `<button class="btn sm" data-a="ivPre" data-i="${i}">${p[0]}</button>`).join('')}</div>
+      <div class="grid3 mt"><div><label>Tập (giây)</label><input inputmode="numeric" data-in="ivw" value="${IV.work}"></div><div><label>Nghỉ (giây)</label><input inputmode="numeric" data-in="ivr" value="${IV.rest}"></div><div><label>Số vòng</label><input inputmode="numeric" data-in="ivn" value="${IV.rounds}"></div></div>
+      <div class="sub mt">Tổng khoảng ${mins} phút. Có tiếng bíp 3 giây cuối mỗi đoạn, màn hình giữ sáng nếu máy cho phép.</div><button class="btn pri block mt" data-a="ivStart">▶ Bắt đầu</button></div>`;
+  return `${head('Đồng hồ interval', '#/train')}<div class="sub">Dùng cho plank dance, cardio tại nhà, bài giữ thời gian. Mỗi bài tập 20–45 giây, nghỉ 10–20 giây.</div>${body}<div class="sub mt">Nếu bạn có acid uric cao, nhớ uống nước giữa các vòng và dừng nếu chóng mặt hoặc đau khớp.</div>`;
+}
+setInterval(ivTick, 500);
 
 /* ---------- Đồng hồ nghỉ ---------- */
 let rest = null, actx = null;
@@ -736,6 +829,7 @@ function vInsights() {
   const lifts = {}; ss.forEach(s => s.exs.forEach(e => { const ex = exOf(e.id); if (ex.type === 'time' || !e.sets.length) return; (lifts[e.id] = lifts[e.id] || []).push({ d: s.date, v: Math.max(...e.sets.map(z => e1rm(z.w, z.r))) }); }));
   const multi = Object.entries(lifts).filter(([, l]) => l.length >= 2).map(([id, l]) => ({ id, n: l.length, pct: (l[l.length - 1].v / l[0].v - 1) * 100, l }));
   const up = multi.filter(x => x.pct > 1).sort((a, b) => b.pct - a.pct).slice(0, 3);
+  plateaus().slice(0, 2).forEach(x => add('info', 'Bài đang chững lại: ' + exOf(x.id).name.replace(/ \(.*/, ''), `${x.n} buổi trong 8 tuần, 4 buổi gần nhất chưa vượt mức tốt nhất trước đó (ước tính 1RM ${x.best}). Thử: ngủ đủ và đạm đủ; đổi dải reps (ví dụ 6–8 thay 10–12) hoặc thêm 1 set; đổi biến thể; nếu mệt kéo dài thì làm tuần nhẹ.`));
   if (up.length) add('good', 'Bài đang tiến bộ nhanh', up.map(x => `${exOf(x.id).name.replace(/ \(.*/, '')} +${round(x.pct, 1)}% (${x.n} buổi)`).join('; ') + '.');
   const stall = multi.filter(x => x.n >= 4 && Math.max(...x.l.slice(-3).map(z => z.v)) <= Math.max(...x.l.slice(0, -3).map(z => z.v)) + 0.01);
   if (stall.length) add('warn', 'Bài đang chững', `${stall.map(x => exOf(x.id).name.replace(/ \(.*/, '')).join(', ')}: 3 buổi gần nhất chưa vượt đỉnh trước. Thử tăng reps trong vùng 8–12, đổi thứ tự bài, nghỉ nhẹ một tuần hoặc ăn thêm đủ calo.`);
@@ -1452,7 +1546,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1674,6 +1768,10 @@ const A = {
   nxMeal(el) { NX.meal = el.dataset.m; rerender(); },
   nxTog(el) { const k = el.dataset.k, cur = k === 'purine' ? (NX.purine === null ? purineOn() : NX.purine) : k === 'fry' ? (NX.fry === null ? fattyLiver() : NX.fry) : (NX.sugar === null ? !!S.profile.noSugar : NX.sugar); NX[k] = !cur; rerender(); },
   nxBoth(el) { const l = (S.food[dk()] = S.food[dk()] || []); [el.dataset.a1, el.dataset.b1].forEach(n => { const f = FMAP().get(n); if (!f) return; l.push({ n: f.n, k: f.k, p: f.p, t: nowT(), q: 1, ...(f.g ? { sg: f.g, gr: f.g, ...(f.ml ? { ml: 1 } : {}) } : {}) }); (S.lastQty = S.lastQty || {})[f.n] = { q: 1 }; }); save(); toast('Đã thêm cả hai'); rerender(); },
+  ivStart() { IV.done = false; ivStart(); rerender(); },
+  ivStop() { ivStop(); rerender(); },
+  ivPre(el) { const p = IVP[+el.dataset.i]; IV.work = p[1]; IV.rest = p[2]; IV.rounds = p[3]; rerender(); },
+  ivSave() { const min = Math.max(1, Math.round(ivTotal() / 60)); S.cardio.push({ id: uid(), date: IV.start || Date.now(), type: IV.type, km: 0, min, steps: 0, src: 'interval' }); S.cardio.sort((a, b) => a.date - b.date); save(); ivStop(); toast('Đã lưu ' + min + ' phút cardio'); location.hash = '#/train'; },
   adaptApply() { const a = adaptive(); if (!a.ok) return; S.profile.kcalTarget = a.target; S.profile.adaptOn = true; (S.adapt = S.adapt || []).push({ date: Date.now(), cur: a.cur, target: a.target, tdee: Math.round(a.tdee), applied: true }); save(); toast('Đã áp dụng ' + a.target + ' kcal/ngày'); location.hash = '#/food'; },
   adaptKeep() { const a = adaptive(); if (!a.ok) return; (S.adapt = S.adapt || []).push({ date: Date.now(), cur: a.cur, target: a.cur, tdee: Math.round(a.tdee), applied: false }); save(); toast('Giữ nguyên mục tiêu'); rerender(); },
   adaptOff() { S.profile.adaptOn = false; save(); toast('Đã quay về mục tiêu theo công thức'); rerender(); },
@@ -1700,6 +1798,10 @@ function onInput(e, committed) {
   else if (k === 'rbserv') { if (RB) { RB.servings = Math.max(1, num(el.value) || 1); const e = $('#rb-sum'); if (e) e.innerHTML = rbSum(); } }
   else if (k === 'rbg') { if (RB) { RB.items[+el.dataset.i].g = Math.max(0, num(el.value)); const e = $('#rb-sum'); if (e) e.innerHTML = rbSum(); } }
   else if (k === 'rbq') { const e = $('#rb-res'); if (e) e.innerHTML = rbRes(el.value.trim()); }
+  else if (committed && k === 'ivw') { IV.work = Math.max(5, Math.min(300, Math.round(num(el.value)) || 30)); rerender(); }
+  else if (committed && k === 'ivr') { IV.rest = Math.max(0, Math.min(300, Math.round(num(el.value)))); rerender(); }
+  else if (committed && k === 'ivn') { IV.rounds = Math.max(1, Math.min(50, Math.round(num(el.value)) || 8)); rerender(); }
+  else if (committed && k === 'ivtype') { IV.type = el.value; }
   else if (committed && k === 'lmb') { S.profile.lastMealBy = el.value || '20:00'; save(); rerender(); }
   else if (committed && k === 'drchk') { DR[el.dataset.k] = el.checked; rerender(); }
   else if (committed && k === 'drweeks') { DR.weeks = +el.value; rerender(); }
