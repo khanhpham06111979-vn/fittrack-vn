@@ -1735,7 +1735,9 @@ function onInput(e, committed) {
       (h.records || []).forEach(x => { const t = typeof x.date === 'number' ? x.date : new Date(x.date + 'T12:00:00').getTime(); let rec = H.records.find(y => dk(y.date) === dk(t)); if (!rec) { rec = { id: uid(), date: t, v: {} }; H.records.push(rec); } Object.assign(rec.v, x.v); n++; });
       (h.imaging || []).forEach(x => { const t = typeof x.date === 'number' ? x.date : new Date(x.date + 'T12:00:00').getTime(); if (!H.imaging.some(y => dk(y.date) === dk(t) && y.title === x.title)) H.imaging.push({ id: uid(), date: t, title: x.title, conclusion: x.conclusion }); });
       (h.notes || []).forEach(x => { if (!H.notes.some(y => y.text === x.text)) H.notes.push({ id: uid(), date: Date.now(), text: x.text }); });
-      if (h.recheck) H.recheck = h.recheck; save(); toast('Đã nhập hồ sơ sức khoẻ'); rerender();
+      (d.body || h.body || []).forEach(x => { const t = typeof x.date === 'number' ? x.date : new Date(x.date).getTime(); if (!(t > 0)) return; let rec = S.body.find(y => Math.abs(y.date - t) < 36e5); if (!rec) { rec = { id: uid(), date: t }; S.body.push(rec); } ['weight', 'waist', ...BC_FIELDS.map(f => f[0])].forEach(f => { if (x[f] > 0) rec[f] = x[f]; }); n++; });
+      S.body.sort((a, b) => a.date - b.date); const lw = S.body.filter(b => b.weight).pop(); if (lw) S.profile.weight = lw.weight;
+      if (h.recheck) H.recheck = h.recheck; save(); toast('Đã nhập dữ liệu'); rerender();
     } catch (e) { toast('File không hợp lệ'); } }; r.readAsText(fl);
   }
   else if (committed && k === 'rmTime') { if (el.value) { S.remind.time = el.value; save(); schedNotif(); } }
