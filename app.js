@@ -462,8 +462,17 @@ function bcDelta(days = 90) {
   const F = recs.filter(b => b.date >= L.date - days * DAY)[0]; if (!F || F === L || L.date - F.date < 10 * DAY) return { L, F: null };
   const fk = r => r.weight * r.fat / 100, dW = L.weight - F.weight, dF = fk(L) - fk(F); return { L, F, dW, dF, dL: dW - dF, days: Math.round((L.date - F.date) / DAY), fk };
 }
+function rapidDrop() {
+  const w = S.body.filter(b => b.weight > 0).sort((a, b) => a.date - b.date); if (w.length < 2) return null;
+  const L = w[w.length - 1]; if (Date.now() - L.date > 10 * DAY) return null;
+  const P = [...w].reverse().find(b => b !== L && L.date - b.date >= 12 * 36e5 && L.date - b.date <= 7 * DAY); if (!P) return null;
+  const dW = L.weight - P.weight, pct = dW / P.weight * 100, days = Math.max(1, Math.round((L.date - P.date) / DAY));
+  return dW <= -1 && pct <= -1.2 ? { dW, pct, days, from: P.weight, to: L.weight } : null;
+}
 function bcInsights() {
-  const I = [], D0 = bcDelta(90), sg = v => (v > 0 ? '+' : '') + round(v, 1); if (!D0) return I;
+  const I = [], D0 = bcDelta(90), sg = v => (v > 0 ? '+' : '') + round(v, 1);
+  const rd = rapidDrop(); if (rd) I.push({ lvl: 'warn', title: 'Cân giảm nhanh trong ít ngày', body: `Cân ${sg(rd.dW)} kg trong ${rd.days} ngày (${round(rd.from, 1)} → ${round(rd.to, 1)} kg). Mức giảm này chủ yếu là nước và glycogen, không phải mỡ.${uricHigh() ? ' Với acid uric cao cần chú ý: giảm cân quá nhanh hoặc thiếu nước có thể làm acid uric tăng tạm thời.' : ''} Mục tiêu bền vững là khoảng 0,3–0,5 kg mỗi tuần. Đừng dựa vào một lần cân, hãy xem xu hướng qua vài tuần.` });
+  if (!D0) return I;
   if (D0.F) { const { dW, dF, dL, days } = D0;
     if (dW <= -0.5) { const share = dF / dW * 100; I.push({ lvl: share >= 70 ? 'good' : dL < -1.5 ? 'warn' : 'info', title: 'Giảm cân gồm mỡ hay nạc', body: `Trong ${days} ngày: cân ${sg(dW)} kg, trong đó mỡ ${sg(dF)} kg và nạc ${sg(dL)} kg (mỡ chiếm ${Math.round(share)}% mức giảm). ${share >= 70 ? 'Phần lớn là mỡ, đúng hướng.' : 'Mất khá nhiều nạc: hãy đủ đạm, giữ tạ nặng dần và đừng ăn quá ít.'} Cân điện trở có sai số, nên nhìn xu hướng qua nhiều lần đo.` }); }
     else if (dW >= 0.5) I.push({ lvl: dF > dL ? 'warn' : 'good', title: 'Tăng cân gồm mỡ hay nạc', body: `Trong ${days} ngày: cân ${sg(dW)} kg, gồm mỡ ${sg(dF)} kg và nạc ${sg(dL)} kg. ${dF > dL ? 'Phần lớn là mỡ: xem lại calo dư.' : 'Phần lớn là nạc, phù hợp mục tiêu tăng cơ.'}` });
@@ -471,9 +480,11 @@ function bcInsights() {
     else I.push({ lvl: 'info', title: 'Thành phần cơ thể ổn định', body: `Trong ${days} ngày: cân ${sg(dW)} kg, mỡ ${sg(dF)} kg, nạc ${sg(dL)} kg.` });
   } else I.push({ lvl: 'info', title: 'Cần thêm lần đo để so sánh mỡ và nạc', body: 'Đo thêm sau ít nhất 10 ngày, cùng điều kiện (buổi sáng, trước khi ăn, sau khi đi vệ sinh) để phân biệt mỡ và nạc.' });
   const vs = latestBc('visc'); if (vs) { const c = classify('visc', vs.v), e = bandEdges('visc'); if (c && c.idx >= 1) I.push({ lvl: 'warn', title: 'Mỡ nội tạng ' + c.label.toLowerCase(), body: `Mức ${vs.v} (tiêu chuẩn dưới ${e[0]}).${fattyLiver() ? ' Bạn có gan nhiễm mỡ nên mục tiêu này rất quan trọng: giảm cân từ từ, tập đều, hạn chế rượu bia và đường.' : ' Giảm cân từ từ và tập đều giúp mỡ nội tạng giảm trước.'}` }); else if (c) I.push({ lvl: 'good', title: 'Mỡ nội tạng trong mức tiêu chuẩn', body: `Mức ${vs.v}, dưới mốc ${e[0]}.` }); }
-  const wt = latestBc('water'); if (wt) { const c = classify('water', wt.v); if (c && c.idx === 0) I.push({ lvl: 'info', title: 'Tỷ lệ nước thấp', body: `${wt.v}% thấp hơn mốc tiêu chuẩn. Đo ngay sau tập, tắm hoặc khi thiếu nước sẽ cho số thấp giả. Hãy đo buổi sáng, uống đủ nước và so sánh theo xu hướng.` }); }
+  const wt = latestBc('water'); if (wt) { const c = classify('water', wt.v); if (c && c.idx === 0) { const lb = S.body.filter(b => b.water > 0).sort((a, b) => b.date - a.date)[0], hr = lb ? new Date(lb.date).getHours() : 8; I.push({ lvl: uricHigh() || rapidDrop() ? 'warn' : 'info', title: 'Tỷ lệ nước thấp', body: `${wt.v}% thấp hơn mốc tiêu chuẩn.${hr >= 16 ? ' Lần đo này vào buổi chiều tối, nước trong cơ thể dao động theo ngày nên số dễ lệch.' : ''} Đo ngay sau tập, tắm hoặc khi thiếu nước cũng cho số thấp giả. Hãy đo buổi sáng, cùng điều kiện (nhịn ăn, sau khi đi vệ sinh) và so sánh theo xu hướng.${uricHigh() ? ' Với acid uric cao, nếu bạn thực sự uống ít, hãy uống đủ khoảng 2–2,5 lít nước/ngày (trừ khi bác sĩ hạn chế).' : ''}` }); } }
   const ms = S.body.filter(b => b.muscle > 0 && b.date >= Date.now() - 90 * DAY).sort((a, b) => a.date - b.date); if (ms.length >= 2 && ms[ms.length - 1].date - ms[0].date >= 10 * DAY) { const d = ms[ms.length - 1].muscle - ms[0].muscle; if (d <= -1) I.push({ lvl: 'warn', title: 'Khối lượng cơ giảm', body: `Cơ ${sg(d)} kg so với lần đo đầu. Hãy đủ đạm (khoảng ${targets().protein}g/ngày), tập kháng lực đều và không ăn thiếu calo quá nhiều.` }); else if (d >= 0.5) I.push({ lvl: 'good', title: 'Khối lượng cơ tăng', body: `Cơ ${sg(d)} kg so với lần đo đầu.` }); }
-  const br = latestBc('bmr'); if (br) I.push({ lvl: 'info', title: 'BMR của cân và của công thức', body: `Cân báo ${Math.round(br.v)} kcal, công thức Mifflin theo hồ sơ cho ${formulaBmr()} kcal. Cả hai là ước tính. Bật "Dùng BMR từ cân" trong Hồ sơ nếu bạn muốn app tính mục tiêu calo theo số của cân.` });
+  const br = latestBc('bmr'); if (br) I.push({ lvl: 'info', title: 'BMR của cân và của công thức', body: `Cân báo ${Math.round(br.v)} kcal, công thức Mifflin theo hồ sơ cho ${formulaBmr()} kcal. Cả hai là ước tính. Bật "Dùng BMR từ cân" trong Hồ sơ nếu bạn muốn app tính mục tiêu calo theo số của cân. Mục tiêu calo hằng ngày nên không thấp hơn BMR quá nhiều và nên có sự đồng ý của bác sĩ nếu bạn muốn ăn rất ít.` });
+  const bn = latestBc('bone'); if (bn) { const c = classify('bone', bn.v); if (c && c.idx === 0) I.push({ lvl: 'info', title: 'Khối lượng xương "không đủ" chỉ là ước tính của cân', body: `Cân điện trở sinh học (BIA) chỉ ước tính xương, không đo mật độ xương. Đừng lo vì một con số này. Muốn kiểm tra xương cần đo bằng máy chuyên dụng. Tập kháng lực, đủ đạm, canxi và vitamin D giúp giữ xương khoẻ.` }); }
+  const ba = latestBc('bage'); if (ba && S.profile.age) { const d = ba.v - S.profile.age; I.push({ lvl: d <= 0 ? 'good' : 'info', title: d < 0 ? `Tuổi cơ thể trẻ hơn tuổi thật ${-d} tuổi` : d > 0 ? `Tuổi cơ thể lớn hơn tuổi thật ${d} tuổi` : 'Tuổi cơ thể bằng tuổi thật', body: 'Tuổi cơ thể là điểm ước tính của cân từ cân nặng, mỡ và cơ, chỉ để tham khảo, không phản ánh sức khoẻ thật của các cơ quan.' }); }
   return I;
 }
 function vBcLatest() {
@@ -747,7 +758,7 @@ function vInsights() {
       else add('info', 'Cân nặng chưa tăng', `Xu hướng ${rate}. Muốn tăng cơ cần dư khoảng 200–300 kcal/ngày.`);
     } else add(Math.abs(pct) <= 0.5 ? 'good' : 'info', 'Xu hướng cân nặng (recomp)', `${rate}. Với giảm mỡ và tăng cơ đồng thời, cân đi ngang hoặc thay đổi nhẹ là bình thường, hãy theo dõi vòng eo và sức mạnh.`);
   } else add('info', 'Chưa đủ số đo cân', `Cần ít nhất 3 lần cân cách nhau từ 7 ngày để tính xu hướng (hiện ${wpts.length}). Nên cân cùng giờ mỗi sáng, 2–3 lần/tuần.`);
-  bcInsights().slice(0, 3).forEach(x => add(x.lvl, x.title, x.body));
+  bcInsights().sort((x, y) => (y.lvl === 'warn') - (x.lvl === 'warn')).slice(0, 4).forEach(x => add(x.lvl, x.title, x.body));
   const wa = S.body.filter(b => b.waist && b.date >= now - 56 * DAY).sort((a, b) => a.date - b.date);
   if (wa.length >= 2 && wa[wa.length - 1].date - wa[0].date >= 7 * DAY) {
     const d = round(wa[wa.length - 1].waist - wa[0].waist, 1);
@@ -935,6 +946,7 @@ function adaptBanner() {
 function vAdapt() {
   const a = adaptive(), T = targets(), P = S.profile, hist = [...(S.adapt || [])].reverse().slice(0, 8);
   const goalTxt = { 'giam-mo': 'giảm mỡ (khoảng 0,5% cân nặng mỗi tuần)', 'tang-co': 'tăng cơ (dư khoảng 250 kcal)', recomp: 'săn chắc, giữ cân (thâm hụt nhẹ 150 kcal)' }[P.goal];
+  const rdn = rapidDrop() ? `<div class="warn"><b>⚠️ Cân vừa giảm nhanh ${round(-rapidDrop().dW, 1)} kg trong ${rapidDrop().days} ngày</b><div class="sub">Phần lớn là nước, có thể làm đề xuất bị lệch. Hãy dựa vào xu hướng qua vài tuần, đừng dựa vào một lần cân.</div></div>` : '';
   let body;
   if (!a.ok) body = `<div class="card"><div class="empty">${esc(a.reason)}</div><div class="sub">Mục tiêu calo thích ứng cần cả cân nặng và nhật ký ăn đủ dài để tính mức đốt calo thực tế của bạn.</div></div>`;
   else {
@@ -944,7 +956,7 @@ function vAdapt() {
     <h3 class="mt">Cách tính</h3><div class="sub">• Cân nặng ${a.wpN} lần đo trong 28 ngày: xu hướng <b>${a.slopeWk >= 0 ? '+' : ''}${round(a.slopeWk, 2)} kg/tuần</b> (${round(a.rate, 2)}%/tuần). ${esc(st)}<br>• Bạn ăn trung bình <b>${Math.round(a.avgIn)} kcal/ngày</b> (${a.days} ngày có ghi đủ).<br>• Mức đốt calo thực tế ước tính = lượng ăn − thay đổi cân × 7.700 kcal/kg ≈ <b>${Math.round(a.tdee)} kcal/ngày</b> (công thức theo hồ sơ cho ${T.tdee}).<br>• Mục tiêu: ${esc(goalTxt)}, tức ${a.adj > 0 ? '+' : ''}${a.adj} kcal so với mức đốt calo. Không thấp hơn ${a.floor} kcal.</div>
     <div class="grid2 mt"><button class="btn pri" data-a="adaptApply">${P.adaptOn ? 'Áp dụng ' + a.target + ' kcal' : 'Bật và áp dụng ' + a.target + ' kcal'}</button><button class="btn" data-a="adaptKeep">Giữ nguyên</button></div></div>`;
   }
-  return `${head('Calo thích ứng', '#/food')}<div class="sub">Mỗi tuần app so sánh những gì bạn ăn với xu hướng cân nặng để tìm mức đốt calo thực tế, rồi đề xuất điều chỉnh mục tiêu, giống cách các app như MacroFactor làm.</div>${body}
+  return `${head('Calo thích ứng', '#/food')}<div class="sub">Mỗi tuần app so sánh những gì bạn ăn với xu hướng cân nặng để tìm mức đốt calo thực tế, rồi đề xuất điều chỉnh mục tiêu, giống cách các app như MacroFactor làm.</div>${rdn}${body}
   <h2>Trạng thái</h2><div class="card"><div class="row"><span class="sp">${P.adaptOn ? '🟢 Đang dùng mục tiêu thích ứng: <b>' + P.kcalTarget + ' kcal</b>' : '⚪ Đang dùng mục tiêu theo công thức: <b>' + T.kcal + ' kcal</b>'}</span>${P.adaptOn ? '<button class="btn sm" data-a="adaptOff">Tắt</button>' : ''}</div></div>
   <h2>Lịch sử điều chỉnh</h2><div class="card">${hist.map(h => `<div class="item"><div class="sp"><b>${fmtD(h.date)}</b> <span class="sub">${h.applied ? 'Đã áp dụng' : 'Giữ nguyên'}</span><div class="sub">${h.cur} → ${h.target} kcal · mức đốt calo ước tính ${h.tdee}</div></div></div>`).join('') || '<div class="empty">Chưa có điều chỉnh nào.</div>'}</div>
   <div class="sub mt">Kết quả chỉ chính xác khi bạn ghi ăn đầy đủ và cân đều. Cân nặng dao động theo nước nên app dùng xu hướng 4 tuần. Đây là ước tính tham khảo, không thay thế tư vấn của chuyên gia dinh dưỡng.</div>`;
