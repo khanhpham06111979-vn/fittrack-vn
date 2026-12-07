@@ -129,7 +129,7 @@ const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋�
 function drawNav(route) {
   $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -156,7 +156,7 @@ function vHome() {
     <div class="row mt"><button class="btn" data-a="start" data-id="${nx.id}">Bắt đầu</button><a class="btn" href="#/train" style="background:transparent;color:var(--acc-ink);border:1px solid var(--acc-ink)">Chọn buổi khác</a></div></div>`;
   }
   return `<div class="sub">${hi}${p.name ? ', ' + esc(p.name) : ''}</div><h1>Hôm nay</h1>${top}
-  ${readyCard()}${programBanner()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}
+  ${readyCard()}${programBanner()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}${trkQuick()}
   <h2>Tuần này</h2><div class="card"><div class="row"><div class="dots">${dots}</div><span class="sp"></span><b>${w.sessions}/${p.weeklyGoal} buổi tạ</b></div>
   <div class="sub mt">Chạy/cardio: ${round(w.km, 1)} km · ${Math.round(w.cardioMin)} phút · Chuỗi tuần đạt mục tiêu: ${weekStreak()} 🔥</div></div>
   <h2>Dinh dưỡng hôm nay</h2><a class="card" href="#/food" style="display:block"><div class="row"><b>${Math.round(ft.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><b>${Math.round(ft.p)}</b><span class="sub">/ ${t.protein}g đạm</span></div>
@@ -771,6 +771,7 @@ function vFood() {
   const shown = foodButtons();
   return `${head('Ăn uống')}<div class="row"><button class="btn sm" data-a="dayPrev">‹</button><b class="sp" style="text-align:center">${dayLabel(foodDay)}</b><button class="btn sm" data-a="dayNext" ${isToday ? 'disabled style="opacity:.4"' : ''}>›</button></div>
   <a class="btn block" href="#/subs">☕🍺 Caffeine và rượu bia</a>
+  <a class="btn block mt" href="#/track">💊 Thuốc và rượu bia theo ngày</a>
   <div class="grid2 mt"><a class="btn" href="#/next">🍽 Ăn gì tiếp?</a><button class="btn" data-a="copyOpen">📋 Chép bữa</button><button class="btn" data-a="tplOpen">⭐ Mẫu bữa</button><button class="btn" data-a="rbOpen">🧮 Tạo món</button><a class="btn" href="#/window">🕗 Cửa sổ ăn</a><a class="btn" href="#/adapt">🎯 Calo thích ứng</a></div>
   <div class="card"><div class="row"><b style="font-size:24px">${Math.round(tot.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><span class="sub">còn ${Math.max(0, Math.round(t.kcal - tot.k))}</span></div>
   <div class="bar"><i class="${tot.k > t.kcal * 1.1 ? 'over' : ''}" style="width:${Math.min(100, tot.k / t.kcal * 100)}%"></i></div>
@@ -1251,7 +1252,7 @@ const cafOf = e => (e.caf != null ? e.caf : ((foodPool().find(f => f.n === e.n) 
 const ethOf = e => (e.eth != null ? e.eth : ((foodPool().find(f => f.n === e.n) || {}).eth || 0)) * e.q;
 function subDay(k) {
   let caf = 0, cafPm = 0, cafLast = null, eth = 0; foodOf(k).forEach(e => { const c = cafOf(e), a = ethOf(e), m = e.t ? hm(e.t) : null; caf += c; eth += a; if (c > 0 && m !== null) { if (m >= 14 * 60) cafPm += c; cafLast = cafLast === null ? m : Math.max(cafLast, m); } });
-  return { caf, cafPm, cafLast, eth, units: eth / 10 };
+  eth += trkEth(k); return { caf, cafPm, cafLast, eth, units: eth / 10, drank: trkDrank(k) };
 }
 function subLinks() {
   const out = [], A = avgOf, rows = S.sleep.map(x => ({ x, s: subDay(dk(new Date(x.d + 'T12:00').getTime() - DAY)), dur: slDur(x), q: x.q })); if (rows.length < 3) return out;
@@ -1298,6 +1299,70 @@ function vSubs() {
   <h2>Rượu bia 14 ngày (đơn vị cồn)</h2><div class="card">${barChart(rows.map(r => ({ label: fmtD(r.t), v: round(r.s.units, 1), cur: false })))}</div>
   <div class="sub mt">Hàm lượng caffeine và cồn là ước tính theo cỡ ly phổ biến. Cà phê phin ở quán thường mạnh hơn mức ước tính. Thông tin chỉ mang tính tham khảo.</div>`;
 }
+
+/* ---------- Theo dõi thuốc, rượu bia theo ngày ---------- */
+const TK_ALC = [['b250', '🍺 Lon bia 250ml', 9.1], ['b330', '🍺 Lon bia 330ml', 11.7], ['bc', '🍺 Chai bia 450ml', 16], ['bh', '🍺 Ly bia hơi 300ml', 9.5], ['v150', '🍷 Ly vang 150ml', 15], ['r50', '🥃 Chén rượu đế 50ml', 16], ['sh', '🥃 Ly rượu mạnh 30ml', 9.5]];
+const TK_DEF = () => [{ id: 'fx', n: 'Febuxostat 80mg', t: 'med' }, { id: 'mb', n: 'Mobic 15mg', t: 'med' }, { id: 'cf', n: 'Cà phê', t: 'hab' }, { id: 'gau', n: 'Trị gàu', t: 'hab' }];
+const trkFix = () => { if (!S.trk || typeof S.trk !== 'object') S.trk = {}; if (!Array.isArray(S.trk.items) || !S.trk.items.length) S.trk.items = TK_DEF(); if (!S.trk.days) S.trk.days = {}; return S.trk; };
+const trkOf = k => (trkFix().days[k]) || null;
+const trkEthOf = d => d ? TK_ALC.reduce((t, a) => t + (d.al && d.al[a[0]] > 0 ? d.al[a[0]] * a[2] : 0), 0) + (d.x || []).reduce((t, x) => t + x.ml * x.abv / 100 * 0.789 * (x.q || 1), 0) : 0;
+const trkEth = k => trkEthOf(S.trk && S.trk.days ? S.trk.days[k] : null);
+const trkDrank = k => { const d = S.trk && S.trk.days ? S.trk.days[k] : null; return !!d && (!!d.drank || trkEthOf(d) > 0); };
+const trkEmpty = d => !Object.values(d.ck || {}).some(Boolean) && !d.drank && !Object.values(d.al || {}).some(v => v > 0) && !(d.x || []).length && !d.note;
+function trkEdit(k, fn) { const T = trkFix(); const d = T.days[k] || (T.days[k] = { ck: {}, al: {}, x: [], note: '' }); d.ck = d.ck || {}; d.al = d.al || {}; d.x = d.x || []; fn(d); if (trkEmpty(d)) delete T.days[k]; save(); }
+let tkM = dk().slice(0, 7), tkD = dk();
+const tkMonthStat = ym => {
+  const T = trkFix(), [y, m] = ym.split('-').map(Number), n = new Date(y, m, 0).getDate(), today = dk(), o = { n, passed: 0, drink: 0, units: 0, cnt: {}, x: 0, med: {}, streak: 0, noQty: 0 };
+  T.items.forEach(i => o.med[i.id] = 0);
+  for (let d = 1; d <= n; d++) {
+    const k = ym + '-' + String(d).padStart(2, '0'); if (k > today) break; o.passed++; const e = T.days[k]; if (!e) continue;
+    T.items.forEach(i => { if (e.ck && e.ck[i.id]) o.med[i.id]++; });
+    const eth = trkEthOf(e); if (e.drank || eth > 0) { o.drink++; o.units += eth / 10; if (eth === 0) o.noQty++; }
+    TK_ALC.forEach(a => { if (e.al && e.al[a[0]] > 0) o.cnt[a[0]] = (o.cnt[a[0]] || 0) + e.al[a[0]]; }); (e.x || []).forEach(x => o.x += x.q || 1);
+  }
+  return o;
+};
+const tkDry = () => { let s = 0; for (let i = 0; i < 400; i++) { const k = dk(Date.now() - i * DAY); if (trkDrank(k)) break; s++; } return s; };
+function vTrack() {
+  const T = trkFix(), [y, m] = tkM.split('-').map(Number), n = new Date(y, m, 0).getDate(), off = (new Date(y, m - 1, 1).getDay() + 6) % 7, today = dk();
+  if (tkD.slice(0, 7) !== tkM) tkD = tkM === today.slice(0, 7) ? today : tkM + '-01';
+  const st = tkMonthStat(tkM), pm = new Date(y, m - 2, 1), ps = tkMonthStat(dk(pm.getTime()).slice(0, 7));
+  let cells = '<i></i>'.repeat(off);
+  for (let d = 1; d <= n; d++) {
+    const k = tkM + '-' + String(d).padStart(2, '0'), e = T.days[k], fut = k > today, med = e && T.items.some(i => i.t === 'med' && e.ck && e.ck[i.id]), dr = trkDrank(k), oth = e && T.items.some(i => i.t !== 'med' && e.ck && e.ck[i.id]);
+    cells += `<button class="tkc${k === tkD ? ' sel' : ''}${k === today ? ' today' : ''}${dr ? ' drk' : ''}" ${fut ? 'disabled' : ''} data-a="tkSel" data-d="${k}"><b>${d}</b><span>${med ? '💊' : ''}${dr ? '🍺' : ''}${oth && !med && !dr ? '·' : ''}</span></button>`;
+  }
+  const cal = `<div class="tkg">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<em>${x}</em>`).join('')}${cells}</div><div class="sub">💊 có uống thuốc · 🍺 có uống rượu bia · chạm một ngày để ghi hoặc sửa.</div>`;
+  const e = T.days[tkD] || { ck: {}, al: {}, x: [], note: '' }, eth = trkEthOf(e), dd = new Date(tkD + 'T12:00'), dlabel = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][dd.getDay()] + ' ' + dd.getDate() + '/' + (dd.getMonth() + 1) + '/' + dd.getFullYear();
+  const items = T.items.map(i => `<div class="row"><button class="btn tkck${e.ck && e.ck[i.id] ? ' on' : ''} sp" data-a="tkCk" data-id="${i.id}">${e.ck && e.ck[i.id] ? '✅' : '⬜'} ${i.t === 'med' ? '💊' : '🔹'} ${esc(i.n)}</button></div>`).join('');
+  const alc = TK_ALC.map(a => { const q = (e.al && e.al[a[0]]) || 0; return `<div class="tkal"><span class="sp">${a[1]}</span><button class="btn sm" data-a="tkAl" data-id="${a[0]}" data-v="-1" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button class="btn sm" data-a="tkAl" data-id="${a[0]}" data-v="1">+</button></div>`; }).join('');
+  const xs = (e.x || []).map((x, i) => `<div class="tkal"><span class="sp">${esc(x.n || 'Rượu bia khác')} · ${x.ml}ml ${x.abv}%${(x.q || 1) > 1 ? ' × ' + x.q : ''}</span><button class="btn sm" data-a="tkXdel" data-i="${i}">Xoá</button></div>`).join('');
+  const sum = eth > 0 ? `<div class="ins ${fattyLiver() || uricHigh() ? 'warn' : 'info'}"><b>${round(eth / 10, 1)} đơn vị cồn (${Math.round(eth)} g cồn)</b><div class="sub">${fattyLiver() || uricHigh() ? 'Bạn có gan nhiễm mỡ hoặc acid uric cao: bia rượu làm nặng thêm cả hai.' : '1 đơn vị = 10 g cồn.'}</div></div>` : e.drank ? '<div class="sub mt">Ngày này có uống nhưng chưa ghi số lượng.</div>' : '';
+  const mrows = Array.from({ length: 12 }, (_, i) => { const ym = y + '-' + String(i + 1).padStart(2, '0'), s = tkMonthStat(ym), q = Object.values(s.cnt).reduce((a, b) => a + b, 0) + s.x; return { ym, i, s, q, any: s.drink || Object.values(s.med).some(v => v) }; });
+  const year = `<table class="rt"><tr><th>Tháng</th><th>Ngày uống</th><th>Lon/ly</th><th>Cồn (đv)</th><th>Ngày thuốc</th></tr>${mrows.map(r => `<tr${r.ym === tkM ? ' style="font-weight:700"' : ''}><td>${r.i + 1}</td><td>${r.s.drink || '–'}</td><td>${r.q || (r.s.noQty ? '?' : '–')}</td><td>${r.s.units ? round(r.s.units, 1) : '–'}</td><td>${T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id]).some(v => v) ? Math.max(...T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id])) : '–'}</td></tr>`).join('')}</table><div class="sub">"?" là ngày có uống nhưng chưa ghi số lượng. Ngày thuốc là số ngày nhiều nhất trong các loại thuốc.</div>`;
+  const cnt = TK_ALC.filter(a => st.cnt[a[0]]).map(a => `${st.cnt[a[0]]} × ${a[1].replace(/^\S+\s/, '')}`).concat(st.x ? [st.x + ' lần rượu bia khác'] : []).join(', ');
+  const dry = tkDry(), hl = fattyLiver() || uricHigh();
+  const ins = [];
+  if (st.passed) ins.push(`<div class="ins ${st.drink > 8 || (hl && st.drink) ? 'warn' : 'good'}"><b>Tháng ${m}: ${st.drink} ngày uống rượu bia / ${st.passed} ngày</b><div class="sub">${st.units ? round(st.units, 1) + ' đơn vị cồn' + (cnt ? ' (' + esc(cnt) + ')' : '') + '. ' : ''}${st.noQty ? st.noQty + ' ngày chưa ghi số lượng. ' : ''}${ps.passed ? `Tháng trước: ${ps.drink} ngày.` : ''}${hl && st.drink ? ' Bạn có gan nhiễm mỡ hoặc acid uric cao, nên giảm dần và hỏi bác sĩ.' : ''}</div></div>`);
+  if (dry > 0) ins.push(`<div class="ins good"><b>🌿 ${dry} ngày liên tiếp không uống rượu bia</b><div class="sub">Giữ nhịp này giúp gan và acid uric cải thiện.</div></div>`);
+  const meds = T.items.filter(i => i.t === 'med').map(i => `<span class="chip ${st.passed && st.med[i.id] === st.passed ? 'good' : ''}">${esc(i.n)}: ${st.med[i.id]}/${st.passed} ngày</span>`).join(' ');
+  const manage = `<div class="card"><b>Danh sách theo dõi</b>${T.items.map(i => `<div class="tkal"><span class="sp">${i.t === 'med' ? '💊' : '🔹'} ${esc(i.n)}</span><button class="btn sm danger" data-a="tkRm" data-id="${i.id}">Xoá</button></div>`).join('')}<div class="grid2 mt"><input id="tk-new" placeholder="Tên thuốc hoặc thói quen"><select id="tk-type"><option value="med">💊 Thuốc</option><option value="hab">🔹 Thói quen</option></select></div><button class="btn block mt" data-a="tkAdd">Thêm vào danh sách</button></div>`;
+  return `${head('Thuốc và rượu bia theo ngày', '#/profile')}
+  <div class="row"><button class="btn sm" data-a="tkMonth" data-v="-1">‹</button><b class="sp" style="text-align:center">Tháng ${m}/${y}</b><button class="btn sm" data-a="tkMonth" data-v="1" ${tkM >= today.slice(0, 7) ? 'disabled' : ''}>›</button></div>
+  <div class="card">${cal}</div>${meds ? `<div class="mt">${meds}</div>` : ''}${ins.join('')}
+  <h2>${dlabel}</h2><div class="card">${items}
+  <hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><b>🍺 Rượu bia ngày này</b>${alc}${xs}
+  <div class="sub mt">Rượu bia khác (ghi theo thể tích và nồng độ):</div><div class="grid3"><div><label>Tên</label><input id="tk-xn" placeholder="vd Rượu nhà"></div><div><label>ml</label><input id="tk-xml" inputmode="decimal" placeholder="100"></div><div><label>Độ cồn %</label><input id="tk-xabv" inputmode="decimal" placeholder="40"></div></div><button class="btn block mt" data-a="tkX">Thêm rượu bia khác</button>
+  <button class="btn block mt tkck${e.drank ? ' on' : ''}" data-a="tkDrank">${e.drank ? '✅' : '⬜'} Có uống nhưng không nhớ số lượng</button>${sum}
+  <label>Ghi chú</label><input data-in="tkNote" value="${esc(e.note || '')}" placeholder="vd: nhậu tối, đau khớp, uống nhiều nước"></div>
+  <div class="grid2 mt"><a class="btn" href="#/body">⚖️ Ghi cân nặng</a><a class="btn" href="#/health">🩺 Acid uric, triglyceride</a></div>
+  <h2>Cả năm ${y}</h2><div class="card">${year}</div>
+  <h2>Quản lý danh sách</h2>${manage}
+  <h2>Nhập từ file</h2><div class="card"><label class="btn block" style="margin:0">📥 Nhập file theo dõi (.json)<input type="file" accept="application/json" data-in="himport" hidden></label><div class="sub mt">Dùng cùng nút nhập file sức khoẻ. Dữ liệu cũ được giữ, chỉ bổ sung thêm.</div></div>
+  <div class="sub mt">Đơn vị cồn tính theo công thức: ml × % × 0,789 ÷ 10 g. Số liệu rượu bia chỉ để theo dõi, thuốc cần dùng theo chỉ định bác sĩ.</div>`;
+}
+const trkQuick = () => { const T = trkFix(), k = dk(), e = T.days[k] || { ck: {} }, meds = T.items.filter(i => i.t === 'med'), eth = trkEthOf(T.days[k]);
+  return `<h2>Thuốc và rượu bia hôm nay</h2><div class="card">${meds.map(i => `<button class="btn sm tkck${e.ck && e.ck[i.id] ? ' on' : ''}" data-a="tkCkH" data-id="${i.id}" style="margin:0 6px 6px 0">${e.ck && e.ck[i.id] ? '✅' : '⬜'} ${esc(i.n)}</button>`).join('')}<div class="row"><span class="sp sub">${trkDrank(k) ? '🍺 Hôm nay có uống' + (eth ? ': ' + round(eth / 10, 1) + ' đơn vị cồn' : '') : 'Hôm nay chưa ghi rượu bia'}</span><a class="btn sm" href="#/track">Mở bảng tháng</a></div></div>`; };
 
 /* ---------- Giấc ngủ ---------- */
 const slMin = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
@@ -1505,7 +1570,7 @@ function reportData(ws) {
   D.slBed = sl.length ? unshiftBed(avgOf(sl.map(x => shiftBed(slMin(x.bed))))) : 0; D.slWake = sl.length ? unshiftWake(avgOf(sl.map(x => shiftWake(slMin(x.wake))))) : 0; D.slSd = sl.length >= 2 ? sdOf(sl.map(x => shiftBed(slMin(x.bed)))) : 0;
   const sdy = D.days.map(d => subDay(d.k)), pdv = D.days.map(d => dayPurine(d.k)).filter((v, i) => D.days[i].food);
   D.puDays = pdv.length; D.puAvg = pdv.length ? pdv.reduce((a, b) => a + b, 0) / pdv.length : 0; D.puOver = pdv.filter(v => v > purLimit()).length;
-  const mvd = D.days.filter(d => d.kc >= 800).map(d => ({ m: dayMac(d.k), kc: d.kc })); D.mac = mvd.length >= 3 ? { c: avgOf(mvd.map(x => x.m.c)), f: avgOf(mvd.map(x => x.m.f)), su: avgOf(mvd.map(x => x.m.su)), fp: avgOf(mvd.map(x => x.m.f * 9 / x.kc * 100)), suOver: mvd.filter(x => x.m.su > T.sugar).length } : null; D.cafDays = sdy.filter(x => x.caf > 0).length; D.cafAvg = D.cafDays ? sum(sdy, x => x.caf) / D.cafDays : 0; D.cafOver = sdy.filter(x => x.caf > 400).length; D.cafPm = sdy.filter(x => x.cafPm >= 50).length; D.units = sum(sdy, x => x.units); D.ethDays = sdy.filter(x => x.eth > 0).length;
+  const mvd = D.days.filter(d => d.kc >= 800).map(d => ({ m: dayMac(d.k), kc: d.kc })); D.mac = mvd.length >= 3 ? { c: avgOf(mvd.map(x => x.m.c)), f: avgOf(mvd.map(x => x.m.f)), su: avgOf(mvd.map(x => x.m.su)), fp: avgOf(mvd.map(x => x.m.f * 9 / x.kc * 100)), suOver: mvd.filter(x => x.m.su > T.sugar).length } : null; D.cafDays = sdy.filter(x => x.caf > 0).length; D.cafAvg = D.cafDays ? sum(sdy, x => x.caf) / D.cafDays : 0; D.cafOver = sdy.filter(x => x.caf > 400).length; D.cafPm = sdy.filter(x => x.cafPm >= 50).length; D.units = sum(sdy, x => x.units); D.ethDays = sdy.filter(x => x.eth > 0 || x.drank).length;
   // điểm tuần
   const comp = [{ n: 'Tập luyện', w: 40, v: Math.min(1, ss.length / P.weeklyGoal) }];
   if (D.kHit !== null && D.valid >= 3) comp.push({ n: 'Calo đúng mục tiêu', w: 25, v: D.kHit }, { n: 'Đủ đạm', w: 20, v: D.pHit });
@@ -1523,7 +1588,7 @@ function reportData(ws) {
     if (df <= -0.5 && dm > -0.5) good.push(`Mỡ cơ thể giảm ${round(-df, 1)} điểm % (còn ${D.bcNow.fat}%), cơ giữ ổn.`); else if (dm <= -1) { bad.push(`Cơ giảm ${round(-dm, 1)} kg so với lần đo trước.`); next.push('Giữ đủ đạm và tạ nặng dần, tránh ăn thiếu calo quá nhiều để không mất cơ.'); } else if (df >= 1) bad.push(`Mỡ cơ thể tăng ${round(df, 1)} điểm % so với lần đo trước.`); }
   if (D.mac) { if (D.mac.fp > 35 && fattyLiver()) { bad.push(`Chất béo chiếm khoảng ${Math.round(D.mac.fp)}% năng lượng (mốc 25–30%).`); next.push('Bớt đồ chiên, mỡ, da và nước béo; ưu tiên hấp, luộc, nướng ít dầu (gan nhiễm mỡ).'); } if (D.mac.suOver >= 3) { bad.push(`Tổng đường vượt ${T.sugar}g ở ${D.mac.suOver} ngày (TB ${Math.round(D.mac.su)}g).`); next.push('Giảm đồ uống ngọt, nước ép và bánh ngọt, ưu tiên nước lọc và trà không đường.'); } }
   if (purineOn() && D.puOver >= 2) { bad.push(`Purin ước tính vượt ${purLimit()} mg ở ${D.puOver} ngày (TB ${Math.round(D.puAvg)} mg/ngày).`); next.push('Mỗi bữa dùng mục Ăn gì tiếp? để chọn món ít purin (rau, trứng, sữa chua, cơm, đậu hũ), bớt nước lẩu, nước dùng xương và hải sản.'); }
-  if (D.units > 0 && (fattyLiver() || uricHigh())) { bad.push(`Có ${D.ethDays} ngày uống rượu bia (${round(D.units, 1)} đơn vị cồn). Bạn có gan nhiễm mỡ hoặc acid uric cao nên tốt nhất tránh.`); next.push('Bỏ rượu bia tuần tới (gan nhiễm mỡ, acid uric cao); nếu khó, hãy hỏi bác sĩ.'); } else if (D.units > 14) bad.push(`Rượu bia ${round(D.units, 1)} đơn vị cồn, vượt mức tham khảo 14 đơn vị/tuần.`);
+  if ((D.units > 0 || D.ethDays > 0) && (fattyLiver() || uricHigh())) { bad.push(`Có ${D.ethDays} ngày uống rượu bia (${round(D.units, 1)} đơn vị cồn). Bạn có gan nhiễm mỡ hoặc acid uric cao nên tốt nhất tránh.`); next.push('Bỏ rượu bia tuần tới (gan nhiễm mỡ, acid uric cao); nếu khó, hãy hỏi bác sĩ.'); } else if (D.units > 14) bad.push(`Rượu bia ${round(D.units, 1)} đơn vị cồn, vượt mức tham khảo 14 đơn vị/tuần.`);
   if (D.cafOver >= 2) bad.push(`${D.cafOver} ngày caffeine vượt 400 mg (TB ${Math.round(D.cafAvg)} mg/ngày).`);
   if (D.cafPm >= 3) { bad.push(`${D.cafPm} ngày uống caffeine sau 14h, dễ làm khó ngủ.`); next.push('Dồn cà phê, trà, nước tăng lực sang trước 14h.'); }
   if (D.slN >= 3) { if (D.slAvg >= slGoal() - 0.25) good.push(`Ngủ trung bình ${durStr(D.slAvg)}/đêm, đạt mục tiêu ${durStr(slGoal())}.`); else if (D.slAvg < slGoal() - 1) { bad.push(`Ngủ trung bình chỉ ${durStr(D.slAvg)}/đêm, thiếu ${durStr(slGoal() - D.slAvg)} so với mục tiêu.`); next.push(`Đi ngủ sớm hơn khoảng ${Math.round((slGoal() - D.slAvg) * 60)} phút mỗi đêm (đặt nhắc chuẩn bị đi ngủ trong mục Giấc ngủ).`); } }
@@ -1605,7 +1670,7 @@ function vExercises() {
 function vProfile() {
   const p = S.profile, t = targets(), hasDemo = S.sessions.some(s => s.demo);
   const f = (lb, path, extra = '') => `<div><label>${lb}</label><input data-in="pf" data-f="${path}" inputmode="decimal" value="${esc(p[path] || '')}" ${extra}></div>`;
-  return `${head('Hồ sơ & mục tiêu')}<a class="btn block" href="#/health">🩺 Hồ sơ sức khoẻ (khám, xét nghiệm)</a><a class="btn block mt" href="#/doctor">📄 Báo cáo gửi bác sĩ</a><div class="card"><label>Tên</label><input data-in="pf" data-f="name" data-s="1" value="${esc(p.name)}">
+  return `${head('Hồ sơ & mục tiêu')}<a class="btn block" href="#/health">🩺 Hồ sơ sức khoẻ (khám, xét nghiệm)</a><a class="btn block mt" href="#/doctor">📄 Báo cáo gửi bác sĩ</a><a class="btn block mt" href="#/track">💊 Thuốc và rượu bia theo ngày</a>${lockCard()}<div class="card"><label>Tên</label><input data-in="pf" data-f="name" data-s="1" value="${esc(p.name)}">
   <div class="grid2"><div><label>Giới tính</label><select data-in="pf" data-f="sex" data-s="1"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Nam</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Nữ</option></select></div>${f('Tuổi', 'age')}</div>
   <div class="grid3">${f('Cao (cm)', 'height')}${f('Nặng (kg)', 'weight')}${f('Mục tiêu (kg)', 'goalWeight')}</div>
   <label>Mục tiêu chính</label><select data-in="pf" data-f="goal" data-s="1"><option value="recomp" ${p.goal === 'recomp' ? 'selected' : ''}>Giảm mỡ và tăng cơ (recomp)</option><option value="giam-mo" ${p.goal === 'giam-mo' ? 'selected' : ''}>Giảm mỡ</option><option value="tang-co" ${p.goal === 'tang-co' ? 'selected' : ''}>Tăng cơ</option></select>
@@ -1653,7 +1718,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1664,6 +1729,33 @@ window.addEventListener('hashchange', render);
 const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
 const curRoutine = () => S.routines.find(x => x.id === (location.hash.split('/')[2]));
 const A = {
+  tkSel(el) { tkD = el.dataset.d; rerender(); },
+  tkMonth(el) { const [y, m] = tkM.split('-').map(Number), d = new Date(y, m - 1 + (+el.dataset.v), 1), nm = dk(d.getTime()).slice(0, 7); if (nm > dk().slice(0, 7)) return; tkM = nm; tkD = nm === dk().slice(0, 7) ? dk() : nm + '-01'; rerender(); },
+  tkCk(el) { trkEdit(tkD, d => { d.ck[el.dataset.id] = d.ck[el.dataset.id] ? 0 : 1; }); rerender(); },
+  tkCkH(el) { trkEdit(dk(), d => { d.ck[el.dataset.id] = d.ck[el.dataset.id] ? 0 : 1; }); rerender(); },
+  tkAl(el) { trkEdit(tkD, d => { d.al[el.dataset.id] = Math.max(0, (d.al[el.dataset.id] || 0) + (+el.dataset.v)); if (!d.al[el.dataset.id]) delete d.al[el.dataset.id]; }); rerender(); },
+  tkDrank() { trkEdit(tkD, d => { d.drank = d.drank ? 0 : 1; }); rerender(); },
+  tkX() { const ml = num($('#tk-xml').value), abv = num($('#tk-xabv').value); if (ml <= 0 || abv <= 0 || abv > 100) return toast('Nhập thể tích (ml) và độ cồn (%)'); trkEdit(tkD, d => d.x.push({ n: $('#tk-xn').value.trim() || 'Rượu bia khác', ml, abv, q: 1 })); rerender(); },
+  tkXdel(el) { trkEdit(tkD, d => d.x.splice(+el.dataset.i, 1)); rerender(); },
+  tkAdd() { const n = $('#tk-new').value.trim(); if (!n) return toast('Nhập tên'); const T = trkFix(); T.items.push({ id: 'c' + uid(), n, t: $('#tk-type').value }); save(); rerender(); },
+  tkRm(el) { const T = trkFix(), i = T.items.find(x => x.id === el.dataset.id); if (!i || !confirm('Bỏ "' + i.n + '" khỏi danh sách? Các ngày đã ghi vẫn giữ trong file xuất.')) return; T.items = T.items.filter(x => x !== i); save(); rerender(); },
+  async lkEnable() { const a = $('#lk-n1').value, b = $('#lk-n2').value; if (a.length < 4) return toast('Mật khẩu từ 4 ký tự'); if (a !== b) return toast('Hai lần nhập chưa giống nhau'); if (!(window.crypto && crypto.subtle)) return toast('Trình duyệt không hỗ trợ'); const salt = crypto.getRandomValues(new Uint8Array(16)), it = 150000; LK = { s: b64(salt), it, h: await lkHash(a, salt, it), tmo: 1, bio: null }; lkSave(); toast('Đã bật khoá'); rerender(); },
+  async lkUnlock() {
+    const i = $('#lk-pw'), msg = $('#lk-msg'); if (!i || !LK) return; const wait = lkUntil - Date.now(); if (wait > 0) { msg.textContent = 'Thử sai nhiều lần, đợi ' + Math.ceil(wait / 1000) + ' giây.'; return; }
+    if (await lkCheck(i.value)) { lkOpen(); rerender(); return; }
+    lkFail++; i.value = ''; if (lkFail >= 5) { lkUntil = Date.now() + 30000 * Math.pow(2, Math.min(lkFail - 5, 5)); msg.textContent = 'Sai mật khẩu ' + lkFail + ' lần. Đợi ' + Math.ceil((lkUntil - Date.now()) / 1000) + ' giây.'; } else msg.textContent = 'Sai mật khẩu (' + lkFail + '/5)';
+  },
+  async lkBio() { try { if (await lkBioGet()) { lkOpen(); rerender(); } } catch (e) { const m = $('#lk-msg'); if (m) m.textContent = 'Chưa xác thực được vân tay. Hãy nhập mật khẩu.'; } },
+  lkNow() { lockShow(false); },
+  async lkBioOn() { try { await lkBioReg(); toast('Đã bật mở bằng vân tay'); rerender(); } catch (e) { toast(e && e.message === 'nosensor' ? 'Máy chưa cài khoá màn hình hoặc vân tay' : 'Không bật được vân tay'); } },
+  lkBioOff() { LK.bio = null; lkSave(); toast('Đã tắt vân tay'); rerender(); },
+  async lkChange() { const c = $('#lk-cur').value, a = $('#lk-n1').value, b = $('#lk-n2').value; if (!(await lkCheck(c))) return toast('Mật khẩu hiện tại sai'); if (a.length < 4) return toast('Mật khẩu mới từ 4 ký tự'); if (a !== b) return toast('Hai lần nhập chưa giống nhau'); const salt = crypto.getRandomValues(new Uint8Array(16)); LK.s = b64(salt); LK.h = await lkHash(a, salt, LK.it); lkSave(); toast('Đã đổi mật khẩu'); rerender(); },
+  async lkOff() { if (!(await lkCheck($('#lk-cur').value))) return toast('Nhập mật khẩu hiện tại để tắt khoá'); LK = null; lkSave(); toast('Đã tắt khoá'); rerender(); },
+  lkForgot() {
+    if (!confirm('Quên mật khẩu chỉ xử lý được bằng cách XOÁ toàn bộ dữ liệu FitTrack trên máy này (kể cả mã đồng bộ và ảnh tiến độ). Bạn chỉ lấy lại được nếu đã có file sao lưu hoặc dữ liệu đồng bộ GitHub. Tiếp tục?')) return;
+    if ((prompt('Gõ XOA để xác nhận xoá dữ liệu trên máy này') || '').trim().toUpperCase() !== 'XOA') return;
+    try { localStorage.removeItem(KEY); localStorage.removeItem(SK); localStorage.removeItem(LKEY); indexedDB.deleteDatabase('fittrack-photos'); } catch (e) {} location.reload();
+  },
   start: el => startRoutine(el.dataset.id),
   chk(el) { const s = S.active.exs[+el.dataset.i].sets[+el.dataset.j]; s.done = !s.done; save();
     if (s.done) { const ex = exOf(S.active.exs[+el.dataset.i].id); startRest(S.profile.rest + (ex.big ? 30 : 0)); } rerender(); },
@@ -1970,10 +2062,13 @@ function onInput(e, committed) {
       (h.imaging || []).forEach(x => { const t = typeof x.date === 'number' ? x.date : new Date(x.date + 'T12:00:00').getTime(); if (!H.imaging.some(y => dk(y.date) === dk(t) && y.title === x.title)) H.imaging.push({ id: uid(), date: t, title: x.title, conclusion: x.conclusion }); });
       (h.notes || []).forEach(x => { if (!H.notes.some(y => y.text === x.text)) H.notes.push({ id: uid(), date: Date.now(), text: x.text }); });
       (d.body || h.body || []).forEach(x => { const t = typeof x.date === 'number' ? x.date : new Date(x.date).getTime(); if (!(t > 0)) return; let rec = S.body.find(y => Math.abs(y.date - t) < 36e5); if (!rec) { rec = { id: uid(), date: t }; S.body.push(rec); } ['weight', 'waist', ...BC_FIELDS.map(f => f[0])].forEach(f => { if (x[f] > 0) rec[f] = x[f]; }); n++; });
+      const tk = d.trk; if (tk && typeof tk === 'object') { const T = trkFix(); (tk.items || []).forEach(i => { if (i && i.id && !T.items.some(x => x.id === i.id)) T.items.push(i); }); Object.entries(tk.days || {}).forEach(([k, v]) => { const e = T.days[k] || (T.days[k] = { ck: {}, al: {}, x: [], note: '' }); e.ck = e.ck || {}; e.al = e.al || {}; e.x = e.x || []; Object.entries(v.ck || {}).forEach(([a, b]) => { if (b) e.ck[a] = 1; }); Object.entries(v.al || {}).forEach(([a, b]) => { if (b > (e.al[a] || 0)) e.al[a] = b; }); if (v.drank) e.drank = 1; if (v.note && !e.note) e.note = v.note; n++; }); }
       S.body.sort((a, b) => a.date - b.date); const lw = S.body.filter(b => b.weight).pop(); if (lw) S.profile.weight = lw.weight;
       if (h.recheck) H.recheck = h.recheck; save(); toast('Đã nhập dữ liệu'); rerender();
     } catch (e) { toast('File không hợp lệ'); } }; r.readAsText(fl);
   }
+  else if (k === 'tkNote') { trkEdit(tkD, d => { d.note = el.value.trim(); }); }
+  else if (committed && k === 'lkTmo') { LK.tmo = +el.value; lkSave(); toast('Đã lưu'); }
   else if (committed && k === 'rmTime') { if (el.value) { S.remind.time = el.value; save(); schedNotif(); } }
   else if (committed && k === 'dlEvery') { S.deload.every = Math.max(2, Math.round(num(el.value)) || 6); save(); rerender(); }
   else if (committed && k === 'progEx') { progEx = el.value; rerender(); }
@@ -2050,4 +2145,52 @@ function schedNotif() {
     try { const reg = await navigator.serviceWorker.getRegistration(); const o = { body: 'Đến giờ tập rồi! Mở FitTrack để bắt đầu.', icon: 'icons/icon-192.png' }; reg ? reg.showNotification('FitTrack', o) : new Notification('FitTrack', o); } catch (e) {} }, ms);
 }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-applyTheme(); schedNotif(); render();
+/* ---------- Khoá ứng dụng (mật khẩu, vân tay) ---------- */
+const LKEY = 'fittrack-lock-v1';
+let LK = (() => { try { return JSON.parse(localStorage.getItem(LKEY)) || null; } catch (e) { return null; } })(), lkHidden = 0, lkFail = 0, lkUntil = 0;
+const lkSave = () => { try { if (LK) localStorage.setItem(LKEY, JSON.stringify(LK)); else localStorage.removeItem(LKEY); } catch (e) {} };
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function lkHash(pw, salt, it) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']); return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: it }, k, 256)); }
+const lkCheck = async pw => !!LK && (await lkHash(pw, unb64(LK.s), LK.it)) === LK.h;
+const lkBioOk = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+async function lkBioReg() {
+  if (!lkBioOk() || !(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) throw new Error('nosensor');
+  const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'FitTrack VN' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'fittrack', displayName: 'FitTrack VN' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none' } });
+  LK.bio = b64(c.rawId); lkSave();
+}
+async function lkBioGet() {
+  const a = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64(LK.bio), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
+  return !!a;
+}
+function lockShow(auto = true) {
+  if (!LK) return; let el = $('#lock'); if (!el) { el = document.createElement('div'); el.id = 'lock'; document.body.appendChild(el); }
+  const bio = !!LK.bio && lkBioOk();
+  el.innerHTML = `<div class="lkbox"><div class="lkic">🔒</div><h1>FitTrack VN</h1><div class="sub">Nhập mật khẩu để mở ứng dụng</div>
+  <input id="lk-pw" type="password" autocomplete="current-password" placeholder="Mật khẩu"><div class="sub" id="lk-msg" style="min-height:18px"></div>
+  <button class="btn pri block" data-a="lkUnlock">Mở khoá</button>${bio ? '<button class="btn block mt" data-a="lkBio">🖐️ Mở bằng vân tay hoặc khuôn mặt</button>' : ''}
+  <button class="lkforgot" data-a="lkForgot">Quên mật khẩu?</button></div>`;
+  document.body.classList.add('locked'); setTimeout(() => { const i = $('#lk-pw'); if (i && !bio) i.focus(); }, 50);
+  if (bio && auto) setTimeout(() => { lkBioGet().then(ok => ok && lkOpen()).catch(() => {}); }, 250);
+}
+function lkOpen() { const el = $('#lock'); if (el) el.remove(); document.body.classList.remove('locked'); lkFail = 0; lkUntil = 0; lkHidden = 0; }
+const lkIsLocked = () => document.body.classList.contains('locked');
+function lkBoot() { if (LK) lockShow(); }
+document.addEventListener('visibilitychange', () => {
+  if (!LK) return;
+  if (document.hidden) { if (!lkIsLocked()) lkHidden = Date.now(); }
+  else if (lkHidden && !lkIsLocked() && Date.now() - lkHidden >= (LK.tmo || 0) * 60000) lockShow();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'lk-pw') A.lkUnlock(); });
+function lockCard() {
+  if (!LK) return `<h2>🔒 Khoá ứng dụng</h2><div class="card"><div class="sub">Đặt mật khẩu để người khác cầm máy không mở được dữ liệu sức khoẻ của bạn. Sau khi bật, có thể thêm mở bằng vân tay hoặc khuôn mặt.</div>
+  <label>Mật khẩu (từ 4 ký tự)</label><input id="lk-n1" type="password" autocomplete="new-password"><label>Nhập lại mật khẩu</label><input id="lk-n2" type="password" autocomplete="new-password"><button class="btn pri block mt" data-a="lkEnable">Bật khoá</button>
+  <div class="sub mt">Hãy nhớ mật khẩu. Nếu quên, cách duy nhất là xoá dữ liệu trên máy này rồi nhập lại từ file sao lưu hoặc đồng bộ GitHub.</div></div>`;
+  const tm = [[0, 'Ngay khi rời app'], [1, 'Sau 1 phút'], [5, 'Sau 5 phút'], [15, 'Sau 15 phút'], [60, 'Sau 1 giờ']];
+  return `<h2>🔒 Khoá ứng dụng</h2><div class="card"><div class="row"><b class="sp">🟢 Đang bật mật khẩu${LK.bio ? ' và vân tay' : ''}</b><button class="btn sm" data-a="lkNow">Khoá ngay</button></div>
+  <label>Tự khoá khi rời app</label><select data-in="lkTmo">${tm.map(x => `<option value="${x[0]}" ${(LK.tmo || 0) === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>
+  ${lkBioOk() ? `<button class="btn block mt" data-a="${LK.bio ? 'lkBioOff' : 'lkBioOn'}">${LK.bio ? '🖐️ Tắt mở bằng vân tay' : '🖐️ Bật mở bằng vân tay hoặc khuôn mặt'}</button>` : '<div class="sub mt">Trình duyệt này chưa hỗ trợ vân tay cho web app.</div>'}
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><label>Mật khẩu hiện tại</label><input id="lk-cur" type="password" autocomplete="current-password"><label>Mật khẩu mới (để đổi)</label><input id="lk-n1" type="password" autocomplete="new-password"><label>Nhập lại mật khẩu mới</label><input id="lk-n2" type="password" autocomplete="new-password">
+  <div class="grid2 mt"><button class="btn" data-a="lkChange">Đổi mật khẩu</button><button class="btn danger" data-a="lkOff">Tắt khoá</button></div>
+  <div class="sub mt">Khoá này chặn người khác mở app trên máy của bạn. Dữ liệu vẫn nằm trong bộ nhớ trình duyệt, không được mã hoá, nên đừng coi nó như két sắt. Vân tay chỉ là cách mở nhanh, kiểm tra bằng cảm biến của điện thoại.</div></div>`;
+}
+lkBoot(); applyTheme(); schedNotif(); render();
