@@ -1747,12 +1747,21 @@ const A = {
   },
   async lkBio() { try { if (await lkBioGet()) { lkOpen(); rerender(); } } catch (e) { const m = $('#lk-msg'); if (m) m.textContent = 'Chưa xác thực được vân tay. Hãy nhập mật khẩu.'; } },
   lkNow() { lockShow(false); },
+  async lkGLink() { const cid = ($('#lk-gcid').value || '').trim(); if (!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(cid)) return toast('Client ID phải có đuôi .apps.googleusercontent.com'); try { const em = await gmailAuth(cid); LK.gcid = cid; LK.gmail = em; lkSave(); toast('Đã liên kết ' + em); rerender(); } catch (e) { toast(gErr(e)); } },
+  async lkGUnlink() { if (!(await lkCheck($('#lk-cur').value))) return toast('Nhập mật khẩu hiện tại để huỷ liên kết'); delete LK.gmail; lkSave(); toast('Đã huỷ liên kết Gmail'); rerender(); },
+  async lkGRecover() {
+    if (!LK || !LK.gmail || !LK.gcid) return; const m = $('#lk-msg'); m.textContent = 'Đang mở đăng nhập Google...';
+    try { const em = await gmailAuth(LK.gcid); if (em !== LK.gmail) { m.textContent = 'Tài khoản ' + em + ' không phải Gmail đã liên kết.'; return; } lkRecOk = true;
+      $('.lkbox').innerHTML = `<div class="lkic">📧</div><h1>Đặt mật khẩu mới</h1><div class="sub">Đã xác minh ${esc(em)}. Dữ liệu của bạn được giữ nguyên.</div><input id="lk-r1" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (từ 4 ký tự)"><input id="lk-r2" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới"><div class="sub" id="lk-msg" style="min-height:18px"></div><button class="btn pri block" data-a="lkGReset">Lưu và mở khoá</button>`;
+    } catch (e) { m.textContent = gErr(e); }
+  },
+  async lkGReset() { if (!lkRecOk) return; const a = $('#lk-r1').value, b = $('#lk-r2').value, m = $('#lk-msg'); if (a.length < 4) { m.textContent = 'Mật khẩu từ 4 ký tự'; return; } if (a !== b) { m.textContent = 'Hai lần nhập chưa giống nhau'; return; } const salt = crypto.getRandomValues(new Uint8Array(16)); LK.s = b64(salt); LK.h = await lkHash(a, salt, LK.it); lkSave(); lkRecOk = false; lkOpen(); toast('Đã đặt mật khẩu mới'); rerender(); },
   async lkBioOn() { try { await lkBioReg(); toast('Đã bật mở bằng vân tay'); rerender(); } catch (e) { toast(e && e.message === 'nosensor' ? 'Máy chưa cài khoá màn hình hoặc vân tay' : 'Không bật được vân tay'); } },
   lkBioOff() { LK.bio = null; lkSave(); toast('Đã tắt vân tay'); rerender(); },
   async lkChange() { const c = $('#lk-cur').value, a = $('#lk-n1').value, b = $('#lk-n2').value; if (!(await lkCheck(c))) return toast('Mật khẩu hiện tại sai'); if (a.length < 4) return toast('Mật khẩu mới từ 4 ký tự'); if (a !== b) return toast('Hai lần nhập chưa giống nhau'); const salt = crypto.getRandomValues(new Uint8Array(16)); LK.s = b64(salt); LK.h = await lkHash(a, salt, LK.it); lkSave(); toast('Đã đổi mật khẩu'); rerender(); },
   async lkOff() { if (!(await lkCheck($('#lk-cur').value))) return toast('Nhập mật khẩu hiện tại để tắt khoá'); LK = null; lkSave(); toast('Đã tắt khoá'); rerender(); },
   lkForgot() {
-    if (!confirm('Quên mật khẩu chỉ xử lý được bằng cách XOÁ toàn bộ dữ liệu FitTrack trên máy này (kể cả mã đồng bộ và ảnh tiến độ). Bạn chỉ lấy lại được nếu đã có file sao lưu hoặc dữ liệu đồng bộ GitHub. Tiếp tục?')) return;
+    if (!confirm('Cách này XOÁ toàn bộ dữ liệu FitTrack trên máy này (kể cả mã đồng bộ và ảnh tiến độ). Bạn chỉ lấy lại được nếu đã có file sao lưu hoặc dữ liệu đồng bộ GitHub. Tiếp tục?')) return;
     if ((prompt('Gõ XOA để xác nhận xoá dữ liệu trên máy này') || '').trim().toUpperCase() !== 'XOA') return;
     try { localStorage.removeItem(KEY); localStorage.removeItem(SK); localStorage.removeItem(LKEY); indexedDB.deleteDatabase('fittrack-photos'); } catch (e) {} location.reload();
   },
@@ -2162,13 +2171,23 @@ async function lkBioGet() {
   const a = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64(LK.bio), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
   return !!a;
 }
+let lkRecOk = false;
+const gisLoad = () => new Promise((res, rej) => { if (window.google && google.accounts && google.accounts.oauth2) return res(); const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = () => res(); sc.onerror = () => rej(new Error('offline')); document.head.appendChild(sc); });
+async function gmailAuth(cid) {
+  await gisLoad();
+  const tok = await new Promise((res, rej) => { const c = google.accounts.oauth2.initTokenClient({ client_id: cid, scope: 'openid email', prompt: 'select_account', callback: r => r && r.access_token ? res(r.access_token) : rej(new Error((r && r.error) || 'denied')), error_callback: e => rej(new Error((e && e.type) || 'closed')) }); c.requestAccessToken(); });
+  const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tok } }); if (!r.ok) throw new Error('userinfo');
+  const u = await r.json(); if (!u.email || u.email_verified === false) throw new Error('noemail'); return String(u.email).toLowerCase();
+}
+const gErr = e => { const m = e && e.message; return m === 'offline' ? 'Cần có mạng để dùng Google' : m === 'popup_closed' || m === 'closed' || m === 'denied' || m === 'access_denied' ? 'Đã huỷ đăng nhập Google' : m === 'noemail' ? 'Tài khoản Google chưa xác minh email' : 'Không xác thực được với Google. Kiểm tra Client ID và địa chỉ web đã khai báo.'; };
 function lockShow(auto = true) {
   if (!LK) return; let el = $('#lock'); if (!el) { el = document.createElement('div'); el.id = 'lock'; document.body.appendChild(el); }
   const bio = !!LK.bio && lkBioOk();
   el.innerHTML = `<div class="lkbox"><div class="lkic">🔒</div><h1>FitTrack VN</h1><div class="sub">Nhập mật khẩu để mở ứng dụng</div>
   <input id="lk-pw" type="password" autocomplete="current-password" placeholder="Mật khẩu"><div class="sub" id="lk-msg" style="min-height:18px"></div>
   <button class="btn pri block" data-a="lkUnlock">Mở khoá</button>${bio ? '<button class="btn block mt" data-a="lkBio">🖐️ Mở bằng vân tay hoặc khuôn mặt</button>' : ''}
-  <button class="lkforgot" data-a="lkForgot">Quên mật khẩu?</button></div>`;
+  ${LK.gmail && LK.gcid ? '<button class="btn block mt" data-a="lkGRecover">📧 Khôi phục bằng Gmail</button>' : ''}
+  <button class="lkforgot" data-a="lkForgot">Quên mật khẩu? Xoá dữ liệu để đặt lại</button></div>`;
   document.body.classList.add('locked'); setTimeout(() => { const i = $('#lk-pw'); if (i && !bio) i.focus(); }, 50);
   if (bio && auto) setTimeout(() => { lkBioGet().then(ok => ok && lkOpen()).catch(() => {}); }, 250);
 }
@@ -2184,11 +2203,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target &&
 function lockCard() {
   if (!LK) return `<h2>🔒 Khoá ứng dụng</h2><div class="card"><div class="sub">Đặt mật khẩu để người khác cầm máy không mở được dữ liệu sức khoẻ của bạn. Sau khi bật, có thể thêm mở bằng vân tay hoặc khuôn mặt.</div>
   <label>Mật khẩu (từ 4 ký tự)</label><input id="lk-n1" type="password" autocomplete="new-password"><label>Nhập lại mật khẩu</label><input id="lk-n2" type="password" autocomplete="new-password"><button class="btn pri block mt" data-a="lkEnable">Bật khoá</button>
-  <div class="sub mt">Hãy nhớ mật khẩu. Nếu quên, cách duy nhất là xoá dữ liệu trên máy này rồi nhập lại từ file sao lưu hoặc đồng bộ GitHub.</div></div>`;
+  <div class="sub mt">Hãy nhớ mật khẩu. Sau khi bật, nên liên kết Gmail để đặt lại mật khẩu khi quên mà không mất dữ liệu.</div></div>`;
   const tm = [[0, 'Ngay khi rời app'], [1, 'Sau 1 phút'], [5, 'Sau 5 phút'], [15, 'Sau 15 phút'], [60, 'Sau 1 giờ']];
   return `<h2>🔒 Khoá ứng dụng</h2><div class="card"><div class="row"><b class="sp">🟢 Đang bật mật khẩu${LK.bio ? ' và vân tay' : ''}</b><button class="btn sm" data-a="lkNow">Khoá ngay</button></div>
   <label>Tự khoá khi rời app</label><select data-in="lkTmo">${tm.map(x => `<option value="${x[0]}" ${(LK.tmo || 0) === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>
   ${lkBioOk() ? `<button class="btn block mt" data-a="${LK.bio ? 'lkBioOff' : 'lkBioOn'}">${LK.bio ? '🖐️ Tắt mở bằng vân tay' : '🖐️ Bật mở bằng vân tay hoặc khuôn mặt'}</button>` : '<div class="sub mt">Trình duyệt này chưa hỗ trợ vân tay cho web app.</div>'}
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><b>📧 Khôi phục bằng Gmail</b>
+  ${LK.gmail ? `<div class="sub">Đã liên kết: <b>${esc(LK.gmail)}</b>. Khi quên mật khẩu, bấm "Khôi phục bằng Gmail" ở màn hình khoá, đăng nhập đúng tài khoản này để đặt mật khẩu mới, không mất dữ liệu.</div><button class="btn block mt" data-a="lkGUnlink">Huỷ liên kết Gmail (nhập mật khẩu hiện tại bên dưới)</button>` : `<div class="sub">Liên kết tài khoản Google của bạn để đặt lại mật khẩu mà không mất dữ liệu. Cần Client ID Google (miễn phí, tạo một lần).</div><label>Google Client ID</label><input id="lk-gcid" value="${esc(LK.gcid || '')}" placeholder="xxxx.apps.googleusercontent.com" autocapitalize="off"><button class="btn block mt" data-a="lkGLink">Liên kết Gmail</button>
+  <details class="mt"><summary class="sub">Cách lấy Client ID (làm một lần trên máy tính)</summary><ol class="sub" style="padding-left:18px"><li>Mở console.cloud.google.com, tạo một project mới.</li><li>Vào APIs &amp; Services → OAuth consent screen: chọn External, điền tên app và email của bạn, ở mục Test users thêm Gmail của bạn.</li><li>Vào Credentials → Create credentials → OAuth client ID → Web application.</li><li>Ở Authorized JavaScript origins thêm <b>${esc(location.origin)}</b> (không có dấu / ở cuối).</li><li>Bấm Create, sao chép Client ID (đuôi .apps.googleusercontent.com) và dán vào ô trên.</li></ol></details>`}
   <hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><label>Mật khẩu hiện tại</label><input id="lk-cur" type="password" autocomplete="current-password"><label>Mật khẩu mới (để đổi)</label><input id="lk-n1" type="password" autocomplete="new-password"><label>Nhập lại mật khẩu mới</label><input id="lk-n2" type="password" autocomplete="new-password">
   <div class="grid2 mt"><button class="btn" data-a="lkChange">Đổi mật khẩu</button><button class="btn danger" data-a="lkOff">Tắt khoá</button></div>
   <div class="sub mt">Khoá này chặn người khác mở app trên máy của bạn. Dữ liệu vẫn nằm trong bộ nhớ trình duyệt, không được mã hoá, nên đừng coi nó như két sắt. Vân tay chỉ là cách mở nhanh, kiểm tra bằng cảm biến của điện thoại.</div></div>`;
