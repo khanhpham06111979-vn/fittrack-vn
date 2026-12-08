@@ -1519,26 +1519,34 @@ async function aiCallOnce(model) {
   return aiParse(txt);
 }
 const aiVer = id => (String(id).match(/\d+(?:\.\d+)?/g) || ['0']).map(Number)[0] || 0;
-async function aiPickModel() {
+async function aiModelList(lite = false) {
   let r, j; try {
     if (AI.p === 'gemini') { r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': AI.key } }); j = await r.json().catch(() => ({})); }
     else { r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': AI.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } }); j = await r.json().catch(() => ({})); }
   } catch (e) { throw new Error('net'); }
   if (!r.ok) { const e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }
   let ids;
-  if (AI.p === 'gemini') ids = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(id => /^gemini/.test(id) && !/image|tts|audio|live|embed|robot|computer|imagen|veo|thinking|lite/.test(id));
+  if (AI.p === 'gemini') ids = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => String(m.name).replace(/^models\//, '')).filter(id => /^gemini/.test(id) && !(lite ? /image|tts|audio|live|embed|robot|computer|imagen|veo|thinking/ : /image|tts|audio|live|embed|robot|computer|imagen|veo|thinking|lite/).test(id));
   else ids = (j.data || []).map(m => m.id).filter(id => /claude/.test(id));
   const rank = id => (AI.p === 'gemini' ? (/flash/.test(id) ? 1000 : 0) : (/haiku/.test(id) ? 1000 : /sonnet/.test(id) ? 500 : 0)) + aiVer(id) * 10 - id.length / 100 - (/preview|exp/.test(id) ? 5 : 0);
-  ids.sort((a, b) => rank(b) - rank(a)); if (!ids.length) throw new Error('nomodel'); return ids[0];
+  ids.sort((a, b) => rank(b) - rank(a)); if (!ids.length) throw new Error('nomodel'); return ids;
 }
+const aiPickModel = async () => (await aiModelList())[0];
+const aiWait = ms => new Promise(r => setTimeout(r, ms)), AI_BUSY = [500, 502, 503, 504];
+async function aiTry(m) { for (let i = 0; i < 3; i++) { try { return await aiCallOnce(m); } catch (e) { if (!AI_BUSY.includes(e.status) || i === 2) throw e; await aiWait(1500 * (i + 1)); } } }
 async function aiScanCall() {
-  try { return await aiCallOnce(AI.model || AI_DEF[AI.p]); }
-  catch (e) {
-    if (e.status !== 404) throw e;
-    const m = await aiPickModel(); AI.model = m; aiSave(); scan.picked = m; return await aiCallOnce(m);
+  const first = AI.model || AI_DEF[AI.p];
+  try { return await aiTry(first); }
+  catch (e0) {
+    if (!(e0.status === 404 || e0.status === 429 || AI_BUSY.includes(e0.status))) throw e0;
+    let list; try { list = await aiModelList(true); } catch (e) { throw e0; }
+    for (const m of list.filter(x => x !== first).slice(0, 4)) {
+      try { const r = await aiTry(m); scan.picked = m; if (e0.status === 404) { AI.model = m; aiSave(); } return r; } catch (e) { if (e.status === 401 || e.status === 403) throw e; }
+    }
+    throw e0;
   }
 }
-const aiErr = e => { const m = e && e.message, s = e && e.status; return m === 'net' ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.' : s === 400 && /key|api/i.test(m) ? 'Khoá API không hợp lệ.' : s === 401 || s === 403 ? 'Khoá API sai hoặc chưa có quyền. Kiểm tra lại khoá.' : s === 404 ? 'Không tìm thấy mô hình "' + (AI.model || AI_DEF[AI.p]) + '". Hãy đổi tên mô hình trong phần cài đặt.' : s === 429 ? 'Đã hết lượt dùng hoặc gọi quá nhanh. Đợi một lúc rồi thử lại.' : m === 'nomodel' ? 'Khoá này chưa có mô hình nào dùng được. Kiểm tra khoá hoặc dùng nhà cung cấp khác.' : m === 'parse' ? 'AI trả về kết quả khó đọc. Hãy thử lại với ảnh rõ hơn.' : 'Lỗi: ' + String(m || 'không rõ').slice(0, 160); };
+const aiErr = e => { const m = e && e.message, s = e && e.status; return m === 'net' ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.' : s === 400 && /key|api/i.test(m) ? 'Khoá API không hợp lệ.' : s === 401 || s === 403 ? 'Khoá API sai hoặc chưa có quyền. Kiểm tra lại khoá.' : s === 404 ? 'Không tìm thấy mô hình "' + (AI.model || AI_DEF[AI.p]) + '". Hãy đổi tên mô hình trong phần cài đặt.' : AI_BUSY.includes(s) ? 'Máy chủ AI đang quá tải (phía nhà cung cấp, không phải lỗi của app). Đã thử tự đổi mô hình khác nhưng chưa được. Đợi vài phút rồi bấm Phân tích lại.' : s === 429 ? 'Đã hết lượt dùng hoặc gọi quá nhanh. Đợi một lúc rồi thử lại.' : m === 'nomodel' ? 'Khoá này chưa có mô hình nào dùng được. Kiểm tra khoá hoặc dùng nhà cung cấp khác.' : m === 'parse' ? 'AI trả về kết quả khó đọc. Hãy thử lại với ảnh rõ hơn.' : 'Lỗi: ' + String(m || 'không rõ').slice(0, 160); };
 function vScan() {
   const hasKey = !!AI.key, tot = scan.res ? scan.res.items.filter(x => x.on).reduce((t, x) => ({ k: t.k + x.k, p: t.p + x.p, c: t.c + x.c, f: t.f + x.f, pu: t.pu + x.pu }), { k: 0, p: 0, c: 0, f: 0, pu: 0 }) : null;
   const setup = `<div class="card"><label>Nhà cung cấp AI</label><select id="ai-p"><option value="gemini" ${AI.p === 'gemini' ? 'selected' : ''}>Google Gemini (có hạn mức miễn phí)</option><option value="claude" ${AI.p === 'claude' ? 'selected' : ''}>Anthropic Claude (tính phí theo lượt)</option></select>
@@ -1930,7 +1938,7 @@ const A = {
   exVid(el) { const cur = (S.exVid || {})[el.dataset.id] || '', v = prompt('Dán link video hướng dẫn (YouTube, TikTok, Drive...). Để trống để xoá.', cur); if (v === null) return; const u = v.trim(); if (u && !/^https?:\/\//i.test(u)) return toast('Link phải bắt đầu bằng http hoặc https'); S.exVid = S.exVid || {}; if (u) S.exVid[el.dataset.id] = u; else delete S.exVid[el.dataset.id]; save(); rerender(); },
   aiSaveKey() { const k = $('#ai-key').value.trim(); AI.p = $('#ai-p').value; AI.model = $('#ai-model').value.trim(); if (k) AI.key = k; if (!AI.key) return toast('Dán khoá API'); aiSave(); toast('Đã lưu'); rerender(); },
   aiClear() { if (!confirm('Xoá khoá API khỏi máy này?')) return; AI.key = ''; aiSave(); scan.res = null; rerender(); },
-  async scanGo() { if (!scan.img || scan.busy) return; scan.busy = true; scan.err = ''; scan.res = null; scan.picked = ''; rerender(); try { scan.res = await aiScanCall(); if (scan.picked) toast('Đã tự chọn mô hình ' + scan.picked); } catch (e) { scan.err = aiErr(e); } scan.busy = false; rerender(); },
+  async scanGo() { if (!scan.img || scan.busy) return; scan.busy = true; scan.err = ''; scan.res = null; scan.picked = ''; rerender(); try { scan.res = await aiScanCall(); if (scan.picked) toast('Đã dùng mô hình ' + scan.picked + ' vì mô hình chính đang bận'); } catch (e) { scan.err = aiErr(e); } scan.busy = false; rerender(); },
   async aiAuto() { if (!AI.key) return toast('Dán khoá API trước'); try { const m = await aiPickModel(); AI.model = m; aiSave(); toast('Đã chọn mô hình ' + m); rerender(); } catch (e) { toast(aiErr(e)); } },
   scanAdd() {
     const its = (scan.res ? scan.res.items : []).filter(x => x.on); if (!its.length) return toast('Chọn ít nhất một món'); const t = ($('#sc-t').value || nowT()), day = dk(), l = (S.food[day] = S.food[day] || []);
