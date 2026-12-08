@@ -1327,6 +1327,42 @@ const tkMonthStat = ym => {
   return o;
 };
 const tkDry = () => { let s = 0; for (let i = 0; i < 400; i++) { const k = dk(Date.now() - i * DAY); if (trkDrank(k)) break; s++; } return s; };
+const pc = x => round(x * 100, 1) + '%';
+function tkYearStat(y) {
+  const end = Math.min(Date.now(), new Date(y, 11, 31, 12).getTime()), days = [];
+  for (let t = new Date(y, 0, 1, 12).getTime(); t <= end; t += DAY) days.push(dk(t));
+  const rows = days.map(k => ({ k, dr: trkDrank(k), eth: trkDayEth(k) })), dr = rows.filter(r => r.dr), q = dr.filter(r => r.eth > 0);
+  let bestDry = 0, bestDrink = 0, run = 0, runD = 0, curDry = 0;
+  rows.forEach(r => { if (r.dr) { runD++; bestDrink = Math.max(bestDrink, runD); run = 0; } else { run++; bestDry = Math.max(bestDry, run); runD = 0; } }); curDry = run;
+  const wd = [0, 0, 0, 0, 0, 0, 0]; dr.forEach(r => wd[new Date(r.k + 'T12:00').getDay()]++);
+  const months = Array.from({ length: 12 }, (_, i) => tkMonthStat(y + '-' + String(i + 1).padStart(2, '0'))), n = days.length;
+  const last = rows.slice(-90), prev = rows.slice(-180, -90);
+  const cans = months.reduce((t, m) => t + Object.values(m.cnt).reduce((a, b) => a + b, 0) + Object.values(m.fcnt).reduce((a, b) => a + b, 0) + m.x, 0);
+  return { n, drink: dr.length, pct: n ? dr.length / n : 0, bestDry, bestDrink, curDry, wd, months, withQty: q.length, units: q.reduce((t, r) => t + r.eth / 10, 0), maxU: q.reduce((m, r) => Math.max(m, r.eth / 10), 0), heavy: q.filter(r => r.eth / 10 >= 4).length, over2: q.filter(r => r.eth / 10 > 2).length, cans, last: last.filter(r => r.dr).length / Math.max(1, last.length), prev: prev.length >= 60 ? prev.filter(r => r.dr).length / prev.length : null, lastN: last.length };
+}
+function tkYearCard(y) {
+  const Y = tkYearStat(y), hl = fattyLiver() || uricHigh(), MN = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'], WN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  if (!Y.n) return '<div class="empty">Chưa có dữ liệu cho năm này.</div>';
+  const mp = Y.months.map(m => m.passed ? m.drink / m.passed : 0), avg = Y.pct, played = Y.months.filter(m => m.passed);
+  const hi = played.length ? played.reduce((a, m, i) => (m.drink / m.passed > a.p ? { p: m.drink / m.passed, i: Y.months.indexOf(m), d: m.drink } : a), { p: -1 }) : null, lo = played.length ? played.reduce((a, m) => (m.drink / m.passed < a.p ? { p: m.drink / m.passed, i: Y.months.indexOf(m), d: m.drink } : a), { p: 2 }) : null;
+  const wk = Y.wd.map((v, i) => ({ label: WN[i], v, cur: false })), order = [1, 2, 3, 4, 5, 6, 0].map(i => wk[i]), topW = [...Y.wd.keys()].sort((a, b) => Y.wd[b] - Y.wd[a])[0];
+  const wkend = Y.wd[5] + Y.wd[6] + Y.wd[0], perMonth = Y.drink / Math.max(1, Y.n / 30.44), perWeek = Y.drink / Math.max(1, Y.n / 7);
+  const L = [];
+  L.push(`<div class="ins ${avg > 0.25 || (hl && avg > 0) ? 'warn' : 'info'}"><b>Uống ${Y.drink}/${Y.n} ngày = ${pc(avg)} số ngày trong năm</b><div class="sub">Trung bình ${round(perMonth, 1)} ngày mỗi tháng, ${round(perWeek, 1)} ngày mỗi tuần (khoảng 1 ngày trong ${avg ? round(1 / avg, 1) : '–'} ngày). ${hl ? 'Bạn có gan nhiễm mỡ hoặc acid uric cao, nên giảm dần.' : ''}</div></div>`);
+  if (hi && lo && played.length > 1) L.push(`<div class="ins info"><b>Tháng nhiều nhất: ${MN[hi.i]} (${hi.d} ngày, ${pc(hi.p)}). Ít nhất: ${MN[lo.i]} (${lo.d} ngày, ${pc(lo.p)})</b></div>`);
+  if (Y.prev !== null) { const d = Y.last - Y.prev; L.push(`<div class="ins ${d > 0.03 ? 'warn' : d < -0.03 ? 'good' : 'info'}"><b>${d > 0.03 ? '📈 Đang uống nhiều hơn' : d < -0.03 ? '📉 Đang uống ít hơn' : 'Mức uống gần như giữ nguyên'}</b><div class="sub">${Y.lastN} ngày gần nhất: ${pc(Y.last)} số ngày có uống. ${Y.prev !== null ? '90 ngày trước đó: ' + pc(Y.prev) + '.' : ''}</div></div>`); }
+  if (Y.drink >= 5) L.push(`<div class="ins info"><b>Hay uống vào ${WN[topW]} (${Y.wd[topW]} lần). Cuối tuần (T6, T7, CN): ${pc(wkend / Y.drink)} số lần uống</b></div>`);
+  L.push(`<div class="ins good"><b>Chuỗi không uống dài nhất: ${Y.bestDry} ngày. Hiện tại: ${Y.curDry} ngày</b><div class="sub">Chuỗi uống liên tiếp dài nhất: ${Y.bestDrink} ngày.</div></div>`);
+  let qty;
+  if (Y.withQty >= 3) {
+    const au = Y.units / Y.withQty, wkU = Y.units / Math.max(1, Y.n / 7);
+    qty = `<div class="ins ${au > 4 || Y.heavy ? 'warn' : 'info'}"><b>Ngày có số lượng: ${Y.withQty}/${Y.drink} (${pc(Y.withQty / Y.drink)})</b><div class="sub">Tổng ${Y.cans ? round(Y.cans, 1) + ' lon/ly, ' : ''}${round(Y.units, 1)} đơn vị cồn. Trung bình ${round(au, 1)} đơn vị mỗi ngày uống (nhiều nhất ${round(Y.maxU, 1)}). ${Y.heavy} ngày uống nhiều (từ 4 đơn vị trở lên), ${Y.over2} ngày trên 2 đơn vị. Tính trên toàn năm khoảng ${round(wkU, 1)} đơn vị mỗi tuần (mức thường dùng không quá 14). Mới ${pc(Y.withQty / Y.drink)} ngày uống có số lượng nên con số có thể thấp hơn thực tế.</div></div>`;
+  } else qty = `<div class="ins info"><b>Chưa đủ số lon/ly để phân tích sâu</b><div class="sub">Mới có ${Y.withQty}/${Y.drink} ngày uống kèm số lượng. Khi có từ 3 ngày trở lên, phần này sẽ tính trung bình số lon và đơn vị cồn mỗi ngày uống, ngày uống nhiều, tổng cồn mỗi tuần so với mức khuyến nghị.</div></div>`;
+  return `<div class="card"><div class="grid3"><div style="text-align:center"><b style="font-size:22px">${Y.drink}</b><div class="sub">ngày uống</div></div><div style="text-align:center"><b style="font-size:22px">${pc(avg)}</b><div class="sub">tỷ lệ ngày uống</div></div><div style="text-align:center"><b style="font-size:22px">${Y.n - Y.drink}</b><div class="sub">ngày không uống</div></div></div>
+  <div class="bar mt"><i style="width:${Math.min(100, avg * 100)}%"></i></div></div>${L.join('')}${qty}
+  <h2>Tỷ lệ ngày uống theo tháng (%)</h2><div class="card">${barChart(mp.map((v, i) => ({ label: MN[i], v: Math.round(v * 100), cur: Y.months[i].passed > 0 && v <= avg })), '%')}<div class="sub">Cột nổi bật là tháng thấp hơn mức trung bình cả năm.</div></div>
+  <h2>Số lần uống theo thứ trong tuần</h2><div class="card">${barChart(order)}</div>`;
+}
 function vTrack() {
   const T = trkFix(), [y, m] = tkM.split('-').map(Number), n = new Date(y, m, 0).getDate(), off = (new Date(y, m - 1, 1).getDay() + 6) % 7, today = dk();
   if (tkD.slice(0, 7) !== tkM) tkD = tkM === today.slice(0, 7) ? today : tkM + '-01';
@@ -1343,7 +1379,8 @@ function vTrack() {
   const xs = (e.x || []).map((x, i) => `<div class="tkal"><span class="sp">${esc(x.n || 'Rượu bia khác')} · ${x.ml}ml ${x.abv}%${(x.q || 1) > 1 ? ' × ' + x.q : ''}</span><button class="btn sm" data-a="tkXdel" data-i="${i}">Xoá</button></div>`).join('');
   const sum = eth > 0 ? `<div class="ins ${fattyLiver() || uricHigh() ? 'warn' : 'info'}"><b>${round(eth / 10, 1)} đơn vị cồn (${Math.round(eth)} g cồn)</b><div class="sub">${fattyLiver() || uricHigh() ? 'Bạn có gan nhiễm mỡ hoặc acid uric cao: bia rượu làm nặng thêm cả hai.' : '1 đơn vị = 10 g cồn.'}</div></div>` : e.drank ? '<div class="sub mt">Ngày này có uống nhưng chưa ghi số lượng.</div>' : '';
   const mrows = Array.from({ length: 12 }, (_, i) => { const ym = y + '-' + String(i + 1).padStart(2, '0'), s = tkMonthStat(ym), q = Object.values(s.cnt).reduce((a, b) => a + b, 0) + Object.values(s.fcnt).reduce((a, b) => a + b, 0) + s.x; return { ym, i, s, q, any: s.drink || Object.values(s.med).some(v => v) }; });
-  const year = `<table class="rt"><tr><th>Tháng</th><th>Ngày uống</th><th>Lon/ly</th><th>Cồn (đv)</th><th>Ngày thuốc</th></tr>${mrows.map(r => `<tr${r.ym === tkM ? ' style="font-weight:700"' : ''}><td>${r.i + 1}</td><td>${r.s.drink || '–'}</td><td>${r.q || (r.s.noQty ? '?' : '–')}</td><td>${r.s.units ? round(r.s.units, 1) : '–'}</td><td>${T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id]).some(v => v) ? Math.max(...T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id])) : '–'}</td></tr>`).join('')}</table><div class="sub">"?" là ngày có uống nhưng chưa ghi số lượng. Ngày thuốc là số ngày nhiều nhất trong các loại thuốc.</div>`;
+  const mm = r => Math.max(0, ...T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id])), tot = mrows.reduce((a, r) => ({ d: a.d + r.s.drink, q: a.q + r.q, u: a.u + r.s.units, m: a.m + mm(r) }), { d: 0, q: 0, u: 0, m: 0 }), totRow = `<tr style="font-weight:700;border-top:2px solid var(--line)"><td>Cả năm</td><td>${tot.d || '–'}</td><td>${tot.q || '–'}</td><td>${tot.u ? round(tot.u, 1) : '–'}</td><td>${tot.m || '–'}</td></tr>`;
+  const year = `<table class="rt"><tr><th>Tháng</th><th>Ngày uống</th><th>Lon/ly</th><th>Cồn (đv)</th><th>Ngày thuốc</th></tr>${mrows.map(r => `<tr${r.ym === tkM ? ' style="font-weight:700"' : ''}><td>${r.i + 1}</td><td>${r.s.drink || '–'}</td><td>${r.q || (r.s.noQty ? '?' : '–')}</td><td>${r.s.units ? round(r.s.units, 1) : '–'}</td><td>${T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id]).some(v => v) ? Math.max(...T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id])) : '–'}</td></tr>`).join('')}${totRow}</table><div class="sub">"?" là ngày có uống nhưng chưa ghi số lượng. Ngày thuốc là số ngày nhiều nhất trong các loại thuốc.</div>`;
   const cnt = TK_ALC.filter(a => st.cnt[a[0]]).map(a => `${st.cnt[a[0]]} × ${a[1].replace(/^\S+\s/, '')}`).concat(Object.entries(st.fcnt).map(([n, q]) => `${round(q, 1)} × ${n}`)).concat(st.x ? [st.x + ' lần rượu bia khác'] : []).join(', ');
   const dry = tkDry(), hl = fattyLiver() || uricHigh();
   const ins = [];
@@ -1360,7 +1397,8 @@ function vTrack() {
   <button class="btn block mt tkck${e.drank ? ' on' : ''}" data-a="tkDrank">${e.drank ? '✅' : '⬜'} Có uống nhưng không nhớ số lượng</button>${sum}
   <label>Ghi chú</label><input data-in="tkNote" value="${esc(e.note || '')}" placeholder="vd: nhậu tối, đau khớp, uống nhiều nước"></div>
   <div class="grid2 mt"><a class="btn" href="#/body">⚖️ Ghi cân nặng</a><a class="btn" href="#/health">🩺 Acid uric, triglyceride</a></div>
-  <h2>Cả năm ${y}</h2><div class="card">${year}</div>
+  <h2>Tổng kết năm ${y}</h2>${tkYearCard(y)}
+  <h2>Theo từng tháng</h2><div class="card">${year}</div>
   <h2>Quản lý danh sách</h2>${manage}
   <h2>Nhập từ file</h2><div class="card"><label class="btn block" style="margin:0">📥 Nhập file theo dõi (.json)<input type="file" accept="application/json" data-in="himport" hidden></label><div class="sub mt">Dùng cùng nút nhập file sức khoẻ. Dữ liệu cũ được giữ, chỉ bổ sung thêm.</div></div>
   <div class="sub mt">Đơn vị cồn tính theo công thức: ml × % × 0,789 ÷ 10 g. Số liệu rượu bia chỉ để theo dõi, thuốc cần dùng theo chỉ định bác sĩ.</div>`;
