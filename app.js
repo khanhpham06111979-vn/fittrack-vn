@@ -129,7 +129,7 @@ const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋�
 function drawNav(route) {
   $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', gout: 'profile', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -156,7 +156,7 @@ function vHome() {
     <div class="row mt"><button class="btn" data-a="start" data-id="${nx.id}">Bắt đầu</button><a class="btn" href="#/train" style="background:transparent;color:var(--acc-ink);border:1px solid var(--acc-ink)">Chọn buổi khác</a></div></div>`;
   }
   return `<div class="sub">${hi}${p.name ? ', ' + esc(p.name) : ''}</div><h1>Hôm nay</h1>${top}
-  ${readyCard()}${programBanner()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}${trkQuick()}
+  ${readyCard()}${programBanner()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}${trkQuick()}${goutHome()}
   <h2>Tuần này</h2><div class="card"><div class="row"><div class="dots">${dots}</div><span class="sp"></span><b>${w.sessions}/${p.weeklyGoal} buổi tạ</b></div>
   <div class="sub mt">Chạy/cardio: ${round(w.km, 1)} km · ${Math.round(w.cardioMin)} phút · Chuỗi tuần đạt mục tiêu: ${weekStreak()} 🔥</div></div>
   <h2>Dinh dưỡng hôm nay</h2><a class="card" href="#/food" style="display:block"><div class="row"><b>${Math.round(ft.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><b>${Math.round(ft.p)}</b><span class="sub">/ ${t.protein}g đạm</span></div>
@@ -1198,7 +1198,7 @@ function vWindow() {
 }
 
 /* ---------- Báo cáo gửi bác sĩ ---------- */
-let DR = { weeks: 4, labs: true, body: true, food: true, move: true, sleep: true, notes: true };
+let DR = { weeks: 4, gout: true, labs: true, body: true, food: true, move: true, sleep: true, notes: true };
 function drData(weeks) {
   const now = Date.now(), from = now - weeks * 7 * DAY, keys = Object.keys(S.food).filter(k => k >= dk(from)), valid = keys.filter(k => foodTotal(k).k >= 800), A = avgOf;
   const nut = valid.length ? { n: valid.length, kcal: A(valid.map(k => foodTotal(k).k)), pro: A(valid.map(k => foodTotal(k).p)), c: A(valid.map(k => dayMac(k).c)), f: A(valid.map(k => dayMac(k).f)), su: A(valid.map(k => dayMac(k).su)), pu: A(valid.map(dayPurine)), puOver: valid.filter(k => dayPurine(k) > purLimit()).length } : null;
@@ -1212,6 +1212,9 @@ function drQuestions() {
   if (fattyLiver()) q.push('Gan nhiễm mỡ: mục tiêu giảm cân bao nhiêu và trong bao lâu? Khi nào nên siêu âm và xét nghiệm men gan lại? Cường độ tập luyện nào là phù hợp?');
   if (vs && classify('visc', vs.v) && classify('visc', vs.v).idx >= 1) q.push(`Mỡ nội tạng ${vs.v} (cao): cần chú ý gì thêm ngoài giảm cân và tập luyện?`);
   const miss = [['ldl', 'LDL'], ['hdl', 'HDL'], ['hba1c', 'HbA1c'], ['sbp', 'huyết áp']].filter(m => !hLatest(m[0])).map(m => m[1]); if (miss.length) q.push(`Có cần bổ sung xét nghiệm hoặc đo: ${miss.join(', ')} không?`);
+  const f12 = flaresIn(365).length, fxm = medId(/febuxostat/i), mbm = medId(/mobic|meloxicam/i);
+  if (f12) q.push(`Tôi có ${f12} cơn gút trong 12 tháng qua: mục tiêu acid uric của tôi là bao nhiêu và liều thuốc hạ acid uric hiện tại đã phù hợp chưa?`);
+  if ((fxm && medDays(fxm, 90)) || (mbm && medDays(mbm, 90))) q.push('Với Febuxostat và Mobic: cần xét nghiệm men gan, chức năng thận bao lâu một lần? Dùng Mobic bao nhiêu ngày mỗi tháng là an toàn khi tôi có gan nhiễm mỡ? Tôi có cần theo dõi tim mạch khi dùng Febuxostat không?');
   if ((fattyLiver() || uricHigh()) && drData(4).unitsWk > 0) q.push('Tôi vẫn uống rượu bia ở mức nhỏ: có nên kiêng hoàn toàn không?');
   return q;
 }
@@ -1219,6 +1222,7 @@ const KEYMK = ['uric', 'alt', 'ast', 'ggt', 'tg', 'chol', 'ldl', 'hdl', 'glucose
 function drText(d) {
   const P = S.profile, L = [`BÁO CÁO SỨC KHOẺ · ${P.name || ''} · ${P.sex === 'f' ? 'Nữ' : 'Nam'}, ${P.age} tuổi, cao ${P.height} cm, nặng ${lastWeight()} kg`, `Giai đoạn: ${d.weeks} tuần đến ${new Date().toLocaleDateString('vi-VN')}`];
   if (DR.labs) { const fl = hFlags(); L.push('Xét nghiệm: ' + (fl.length ? fl.map(x => `${x.m.n} ${round(x.l.v, 2)} ${x.m.u} (${stInfo[x.st][0].toLowerCase()})`).join('; ') : 'chưa có chỉ số lệch') + (fattyLiver() ? '; siêu âm: gan nhiễm mỡ' : '')); }
+  if (DR.gout) L.push('Gút và thuốc:', ...goutDoc(d).map(x => '- ' + x));
   if (DR.food && d.nut) L.push(`Ăn uống (${d.nut.n} ngày): ${Math.round(d.nut.kcal)} kcal, đạm ${Math.round(d.nut.pro)}g, bột ${Math.round(d.nut.c)}g, béo ${Math.round(d.nut.f)}g, đường ${Math.round(d.nut.su)}g, purin ước tính ${Math.round(d.nut.pu)} mg/ngày, rượu bia ${round(d.unitsWk, 1)} đơn vị/tuần, nước ${Math.round(d.waterAvg)} ml/ngày`);
   if (DR.move) L.push(`Vận động: ${round(d.sessWk, 1)} buổi tạ/tuần, cardio ${Math.round(d.cardioMin)} phút/tuần`);
   if (DR.sleep && d.sleepN) L.push(`Giấc ngủ: ${durStr(d.sleepAvg)}/đêm, ${d.sleepShort} đêm dưới 6 giờ`);
@@ -1240,9 +1244,9 @@ function vDoctor() {
   const move = `<div class="grid2"><div class="stat"><b>${round(d.sessWk, 1)}</b><span>Buổi tập tạ mỗi tuần</span></div><div class="stat"><b>${Math.round(d.cardioMin)}</b><span>Phút cardio mỗi tuần${d.kmWk ? ' (' + round(d.kmWk, 1) + ' km)' : ''}</span></div></div>`;
   const sleep = d.sleepN ? `<div class="grid2"><div class="stat"><b>${durStr(d.sleepAvg)}</b><span>Ngủ TB/đêm (${d.sleepN} đêm)</span></div><div class="stat"><b>${d.sleepShort}</b><span>Đêm ngủ dưới 6 giờ</span></div></div>` : '<div class="empty">Chưa ghi giấc ngủ trong giai đoạn này.</div>';
   const q = drQuestions(), notes = `${q.length ? '<ol class="sub" style="padding-left:18px">' + q.map(x => `<li>${esc(x)}</li>`).join('') + '</ol>' : ''}<label class="noprint">Câu hỏi hoặc ghi chú thêm của bạn</label><textarea data-in="drnotes" rows="3" class="noprint" placeholder="Ví dụ: triệu chứng, thuốc đang dùng...">${esc(S.doctorNotes || '')}</textarea>${S.doctorNotes ? `<div class="sub" style="white-space:pre-wrap">${esc(S.doctorNotes)}</div>` : ''}`;
-  return `${head('Báo cáo gửi bác sĩ', '#/health')}<div class="card noprint"><div class="sub">Chọn giai đoạn và các phần muốn đưa vào báo cáo.</div><select data-in="drweeks" class="mt"><option value="4" ${DR.weeks === 4 ? 'selected' : ''}>4 tuần gần nhất</option><option value="8" ${DR.weeks === 8 ? 'selected' : ''}>8 tuần gần nhất</option><option value="12" ${DR.weeks === 12 ? 'selected' : ''}>12 tuần gần nhất</option></select><div class="mt">${chk('labs', 'Xét nghiệm')}${chk('body', 'Cơ thể')}${chk('food', 'Ăn uống')}${chk('move', 'Vận động')}${chk('sleep', 'Giấc ngủ')}${chk('notes', 'Câu hỏi')}</div><div class="grid2 mt"><button class="btn pri" data-a="drPrint">🖨️ In / lưu PDF</button><button class="btn" data-a="drCopy">📋 Sao chép tóm tắt</button></div></div>
+  return `${head('Báo cáo gửi bác sĩ', '#/health')}<div class="card noprint"><div class="sub">Chọn giai đoạn và các phần muốn đưa vào báo cáo.</div><select data-in="drweeks" class="mt"><option value="4" ${DR.weeks === 4 ? 'selected' : ''}>4 tuần gần nhất</option><option value="8" ${DR.weeks === 8 ? 'selected' : ''}>8 tuần gần nhất</option><option value="12" ${DR.weeks === 12 ? 'selected' : ''}>12 tuần gần nhất</option></select><div class="mt">${chk('labs', 'Xét nghiệm')}${chk('gout', 'Gút và thuốc')}${chk('body', 'Cơ thể')}${chk('food', 'Ăn uống')}${chk('move', 'Vận động')}${chk('sleep', 'Giấc ngủ')}${chk('notes', 'Câu hỏi')}</div><div class="grid2 mt"><button class="btn pri" data-a="drPrint">🖨️ In / lưu PDF</button><button class="btn" data-a="drCopy">📋 Sao chép tóm tắt</button></div></div>
   <div class="card"><h3>Báo cáo sức khoẻ cá nhân</h3><div class="sub">${esc(P.name || '')} · ${P.sex === 'f' ? 'Nữ' : 'Nam'} · ${P.age} tuổi · cao ${P.height} cm · nặng ${w} kg<br>Giai đoạn: ${d.weeks} tuần đến ${now}</div></div>
-  ${DR.labs ? sec('Xét nghiệm và chẩn đoán', labs) : ''}${DR.body ? sec('Cân nặng và thành phần cơ thể', body) : ''}${DR.food ? sec('Ăn uống (' + d.weeks + ' tuần)', food) : ''}${DR.move ? sec('Vận động', move) : ''}${DR.sleep ? sec('Giấc ngủ', sleep) : ''}${DR.notes ? sec('Câu hỏi cho bác sĩ', notes) : ''}
+  ${DR.labs ? sec('Xét nghiệm và chẩn đoán', labs) : ''}${DR.gout ? sec('Gút, acid uric và thuốc', goutDoc(d).map(x => `<div class="sub">• ${esc(x)}</div>`).join('')) : ''}${DR.body ? sec('Cân nặng và thành phần cơ thể', body) : ''}${DR.food ? sec('Ăn uống (' + d.weeks + ' tuần)', food) : ''}${DR.move ? sec('Vận động', move) : ''}${DR.sleep ? sec('Giấc ngủ', sleep) : ''}${DR.notes ? sec('Câu hỏi cho bác sĩ', notes) : ''}
   <div class="sub mt">Báo cáo tự tổng hợp từ dữ liệu người dùng tự ghi trong ứng dụng, mang tính tham khảo, không phải chẩn đoán. Số liệu dinh dưỡng và purin là ước tính. Khoảng tham chiếu lấy từ phiếu xét nghiệm hoặc giá trị phổ biến.</div>`;
 }
 
@@ -1405,6 +1409,79 @@ function vTrack() {
 }
 const trkQuick = () => { const T = trkFix(), k = dk(), e = T.days[k] || { ck: {} }, meds = T.items.filter(i => i.t === 'med'), eth = trkDayEth(k);
   return `<h2>Thuốc và rượu bia hôm nay</h2><div class="card">${meds.map(i => `<button class="btn sm tkck${e.ck && e.ck[i.id] ? ' on' : ''}" data-a="tkCkH" data-id="${i.id}" style="margin:0 6px 6px 0">${e.ck && e.ck[i.id] ? '✅' : '⬜'} ${esc(i.n)}</button>`).join('')}<div class="row"><span class="sp sub">${trkDrank(k) ? '🍺 Hôm nay có uống' + (eth ? ': ' + round(eth / 10, 1) + ' đơn vị cồn' : '') : 'Hôm nay chưa ghi rượu bia'}</span><a class="btn sm" href="#/track">Mở bảng tháng</a></div></div>`; };
+
+/* ---------- Gút và acid uric ---------- */
+const GJOINT = ['Ngón chân cái', 'Mu bàn chân', 'Mắt cá chân', 'Gối', 'Cổ tay, bàn tay', 'Khác'];
+const goutFix = () => { if (!S.gout || !Array.isArray(S.gout.flares)) S.gout = { flares: [] }; return S.gout; };
+const dAdd = (k, n) => dk(new Date(k + 'T12:00').getTime() + n * DAY);
+const medId = re => { const i = trkFix().items.find(x => re.test(x.n)); return i ? i.id : null; };
+const medOn = (id, k) => { const d = id && S.trk && S.trk.days ? S.trk.days[k] : null; return !!(d && d.ck && d.ck[id]); };
+const medDays = (id, n, to = dk()) => { let c = 0; for (let i = 0; i < n; i++) if (medOn(id, dAdd(to, -i))) c++; return c; };
+const medStreak = id => { let c = 0; for (let i = 0; i < 60; i++) { if (medOn(id, dk(Date.now() - i * DAY))) c++; else if (i > 0 || c) break; } return c; };
+const flaresIn = (days) => goutFix().flares.filter(f => f.date >= dk(Date.now() - days * DAY)).sort((a, b) => b.date.localeCompare(a.date));
+function flareTrig(f) {
+  const ks = [-3, -2, -1, 0].map(n => dAdd(f.date, n)), units = ks.map(k => trkDayEth(k) / 10), w = ks.map(k => S.water[k] || 0).filter(v => v > 0);
+  return { alc: ks.some(k => trkDrank(k)), uMax: Math.max(...units), uSum: units.reduce((a, b) => a + b, 0), pur: ks.filter(k => foodOf(k).length >= 2 && dayPurine(k) > purLimit()).length, low: w.length >= 2 && avgOf(w) < 1500, wAvg: w.length ? avgOf(w) : 0, logged: ks.some(k => foodOf(k).length || trkOf(k)) };
+}
+const alcBase = () => { let c = 0; for (let i = 0; i < 365; i++) { const e = dk(Date.now() - i * DAY); if ([0, 1, 2, 3].some(n => trkDrank(dAdd(e, -n)))) c++; } return c / 365; };
+function goutRisk() {
+  const t = dk(), y = dAdd(t, -1), f = []; let s = 0; const add = (n, txt, tip) => { s += n; f.push({ n, txt, tip }); };
+  const u48 = (trkDayEth(t) + trkDayEth(y)) / 10;
+  if (u48 >= 4) add(4, `Rượu bia 2 ngày qua: ${round(u48, 1)} đơn vị cồn`, 'Uống nhiều nước, không uống thêm và để ý khớp.');
+  else if (u48 > 0 || trkDrank(t) || trkDrank(y)) add(3, 'Có uống rượu bia trong 2 ngày qua', 'Uống đủ nước, tránh uống tiếp.');
+  if ([t, y].some(k => foodOf(k).length >= 2 && dayPurine(k) > purLimit())) add(2, 'Purin vượt giới hạn trong 2 ngày qua', 'Bữa tới chọn món ít purin, tránh nội tạng, hải sản, nước hầm.');
+  if ((S.water[y] || 0) > 0 && S.water[y] < 1500) add(1, 'Hôm qua uống nước dưới 1,5 lít', 'Uống đều trong ngày, mục tiêu 2 đến 2,5 lít.');
+  if (rapidDrop()) add(1, 'Cân nặng giảm nhanh gần đây', 'Giảm cân quá nhanh có thể làm acid uric tăng tạm thời, nên giảm từ từ.');
+  if (flaresIn(14).length) add(1, 'Vừa có cơn gút trong 14 ngày qua', 'Khớp còn dễ tái phát, tránh rượu bia và thức ăn nhiều purin.');
+  const ul = hLatest('uric'); if (ul && ul.v >= 9) add(2, `Acid uric lần gần nhất ${round(ul.v, 1)} mg/dL (rất cao)`, 'Hỏi bác sĩ về điều chỉnh thuốc hạ acid uric.'); else if (ul && ul.v > 7) add(1, `Acid uric lần gần nhất ${round(ul.v, 1)} mg/dL (cao)`, 'Duy trì thuốc và chế độ ăn theo chỉ định.');
+  const fx = medId(/febuxostat/i); if (fx && medDays(fx, 14) >= 3 && !medOn(fx, y)) add(1, 'Hôm qua chưa ghi uống Febuxostat', 'Nếu quên, uống đều trở lại theo chỉ định, không uống gấp đôi.');
+  return { s, f, lvl: s >= 5 ? ['Cao', 'warn', '🔴'] : s >= 3 ? ['Trung bình', 'info', '🟠'] : ['Thấp', 'good', '🟢'] };
+}
+const goutRiskCard = (link = true) => {
+  const R = goutRisk();
+  return `<div class="ins ${R.lvl[1]}"><b>${R.lvl[2]} Nguy cơ lên cơn gút hôm nay: ${R.lvl[0]} (${R.s} điểm)</b>${R.f.length ? `<ul class="sub" style="margin:6px 0 0;padding-left:18px">${R.f.map(x => `<li>${esc(x.txt)}. ${esc(x.tip)}</li>`).join('')}</ul>` : '<div class="sub">Chưa thấy yếu tố nguy cơ nào trong dữ liệu 2 ngày qua.</div>'}<div class="sub mt">Ước tính từ các yếu tố nguy cơ đã biết dựa trên dữ liệu anh ghi, không phải chẩn đoán. Nếu khớp sưng, nóng, đỏ, đau, hãy ghi lại và liên hệ bác sĩ.</div>${link ? '<a class="btn sm mt" href="#/gout">Mở mục Gút và acid uric</a>' : ''}</div>`;
+};
+const goutHome = () => (uricHigh() || goutFix().flares.length || medId(/febuxostat/i) && medDays(medId(/febuxostat/i), 30)) ? `<h2>Gút và acid uric</h2>${goutRiskCard(true)}` : '';
+function vGout() {
+  const G = goutFix(), ul = hLatest('uric'), recs = S.health.records.filter(r => r.v && r.v.uric != null).sort((a, b) => a.date - b.date), TG = 6;
+  const fx = medId(/febuxostat/i), mb = medId(/mobic|meloxicam/i), f12 = flaresIn(365), all = [...G.flares].sort((a, b) => b.date.localeCompare(a.date));
+  const since = ul ? Math.floor((Date.now() - ul.date) / DAY) : null;
+  const uricCard = ul ? `<div class="card"><div class="row"><b style="font-size:26px">${round(ul.v, 2)}</b><span class="sub">mg/dL ngày ${fmtD(ul.date)} (≈ ${Math.round(ul.v * 59.48)} µmol/L)</span></div>
+    <div class="bar"><i class="${ul.v > TG ? 'over' : ''}" style="width:${Math.min(100, TG / Math.max(ul.v, TG) * 100)}%"></i></div>
+    <div class="sub">${ul.v > TG ? `Mục tiêu thường dùng khi đã điều trị là dưới ${TG} mg/dL (người có hạt tophi thường dưới 5). Hiện cao hơn ${round(ul.v - TG, 2)} mg/dL (cần giảm khoảng ${Math.round((ul.v - TG) / ul.v * 100)}%).` : `Đang dưới mục tiêu ${TG} mg/dL. Duy trì thuốc và lối sống, xét nghiệm lại định kỳ.`}</div>
+    ${ul.prev ? `<div class="sub">Lần trước ${round(ul.prev.v, 2)} mg/dL (${fmtD(ul.prev.date)}): ${ul.v < ul.prev.v ? 'giảm' : ul.v > ul.prev.v ? 'tăng' : 'không đổi'} ${round(Math.abs(ul.v - ul.prev.v), 2)} mg/dL.</div>` : ''}
+    <div class="sub">Đã ${since} ngày kể từ lần xét nghiệm gần nhất. Hướng dẫn chung: khi đang chỉnh thuốc nên xét nghiệm sau mỗi vài tuần, khi đã ổn định thì khoảng 6 tháng một lần. Hỏi bác sĩ lịch phù hợp với anh.</div>
+    ${recs.length > 1 ? `<div class="sub mt">Các lần đo: ${recs.slice(-8).map(r => fmtD(r.date) + ': ' + round(r.v.uric, 2)).join(' · ')}</div>` : ''}<a class="btn sm mt" href="#/health">Thêm kết quả xét nghiệm</a></div>` : '<div class="empty">Chưa có kết quả acid uric. Hãy thêm ở Hồ sơ sức khoẻ.</div>';
+  const alcB = alcBase(), trg = f12.map(flareTrig), nA = trg.filter(x => x.alc).length, nP = trg.filter(x => x.pur).length, nW = trg.filter(x => x.low).length;
+  const agg = f12.length >= 2 ? `<div class="ins info"><b>Yếu tố trước cơn (3 ngày trước đến ngày lên cơn)</b><div class="sub">Có uống rượu bia: ${nA}/${f12.length} cơn (${Math.round(nA / f12.length * 100)}%)${alcB ? `, trong khi ${Math.round(alcB * 100)}% các khoảng 4 ngày bất kỳ trong năm có uống` : ''}. Purin vượt giới hạn: ${nP}/${f12.length} cơn. Uống nước dưới 1,5 lít: ${nW}/${f12.length} cơn. Số cơn còn ít và dữ liệu chưa ghi đủ nên chỉ để tham khảo.</div></div>` : '<div class="sub">Ghi từ 2 cơn trở lên để app so sánh các yếu tố trước cơn với ngày bình thường.</div>';
+  const list = all.length ? all.map(f => { const t = flareTrig(f), tg = [t.alc ? `🍺 có uống rượu bia (tối đa ${round(t.uMax, 1)} đơn vị/ngày)` : '', t.pur ? `🧪 purin vượt giới hạn ${t.pur} ngày` : '', t.low ? `💧 nước TB ${Math.round(t.wAvg)} ml` : ''].filter(Boolean);
+    return `<div class="item"><div class="sp"><b>${fmtD(new Date(f.date + 'T12:00'))}/${f.date.slice(0, 4)} · ${esc(f.joint)} · đau ${f.pain}/10${f.days ? ' · ' + f.days + ' ngày' : ''}</b>${f.note ? `<div class="sub">${esc(f.note)}</div>` : ''}<div class="sub">${tg.length ? tg.join(' · ') : t.logged ? 'Không thấy yếu tố rõ trong dữ liệu đã ghi.' : 'Chưa có dữ liệu ăn uống hoặc rượu bia quanh ngày này.'}</div></div><button class="x" data-a="gtDel" data-id="${f.id}">✕</button></div>`; }).join('') : '<div class="empty">Chưa ghi cơn gút nào.</div>';
+  const iv = all.length > 1 ? all.slice(0, -1).map((f, i) => Math.round((new Date(f.date) - new Date(all[i + 1].date)) / DAY)) : [];
+  const fxd = fx ? medDays(fx, 30) : 0, mbd = mb ? medDays(mb, 30) : 0, mbs = mb ? medStreak(mb) : 0, alt = hLatest('alt'), ast = hLatest('ast'), cr = hLatest('creat');
+  const labL = (l, nm) => l ? `${nm} ${round(l.v, 1)} (${fmtD(l.date)})` : `${nm}: chưa có`;
+  const meds = `<div class="card"><b>💊 Febuxostat</b><div class="sub">30 ngày qua có ghi uống: <b>${fxd}/30</b> ngày. Thuốc hạ acid uric chỉ có tác dụng khi dùng đều theo chỉ định. Nếu anh uống đều mà chưa tick, hãy ghi ở <a href="#/track" style="text-decoration:underline">Thuốc và rượu bia theo ngày</a>.</div>
+    <div class="sub">Theo dõi khi dùng: ${[labL(alt, 'ALT'), labL(ast, 'AST'), labL(cr, 'creatinine')].join(' · ')}. Hỏi bác sĩ lịch xét nghiệm men gan, chức năng thận. Nếu có bệnh tim mạch, hỏi thêm về an toàn tim mạch của thuốc này.</div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><b>💊 Mobic (thuốc giảm đau chống viêm)</b><div class="sub">30 ngày qua có ghi dùng: <b>${mbd}</b> ngày${mbs >= 2 ? `, đang liên tiếp ${mbs} ngày` : ''}.</div>
+    ${mbd >= 10 || mbs >= 5 ? '<div class="ins warn"><b>⚠️ Dùng nhiều ngày</b><div class="sub">Nhóm thuốc này dùng kéo dài có thể ảnh hưởng dạ dày, thận và huyết áp. Anh có gan nhiễm mỡ, nên báo bác sĩ về số ngày dùng.</div></div>' : ''}
+    <div class="sub">Lưu ý chung: uống sau ăn, không uống cùng rượu bia (dễ tổn thương dạ dày), không tự dùng thêm thuốc giảm đau cùng nhóm. Chỉ dùng theo chỉ định của bác sĩ.</div></div>`;
+  const form = `<div class="card"><div class="grid2"><div><label>Ngày bắt đầu</label><input id="gt-date" type="date" value="${dk()}" max="${dk()}"></div><div><label>Vị trí khớp</label><select id="gt-joint">${GJOINT.map(j => `<option>${j}</option>`).join('')}</select></div></div>
+    <div class="grid2"><div><label>Mức đau (1 đến 10)</label><input id="gt-pain" inputmode="numeric" placeholder="vd 7"></div><div><label>Kéo dài (ngày)</label><input id="gt-days" inputmode="numeric" placeholder="vd 3"></div></div><label>Ghi chú (thuốc đã dùng, có sốt không...)</label><input id="gt-note" placeholder="vd: sưng đỏ ngón chân cái, uống Mobic"><button class="btn pri block mt" data-a="gtAdd">Lưu cơn gút</button></div>`;
+  return `${head('Gút và acid uric', '#/profile')}${goutRiskCard(false)}<h2>Acid uric và mục tiêu</h2>${uricCard}
+  <h2>Nhật ký cơn gút</h2><div class="card"><div class="grid3"><div style="text-align:center"><b style="font-size:22px">${f12.length}</b><div class="sub">cơn / 12 tháng</div></div><div style="text-align:center"><b style="font-size:22px">${all.length ? Math.max(0, Math.floor((Date.now() - new Date(all[0].date)) / DAY)) : '–'}</b><div class="sub">ngày từ cơn gần nhất</div></div><div style="text-align:center"><b style="font-size:22px">${iv.length ? Math.round(avgOf(iv)) : '–'}</b><div class="sub">ngày giữa 2 cơn (TB)</div></div></div></div>${agg}${list}
+  <h2>Ghi cơn gút mới</h2>${form}<h2>Thuốc và theo dõi an toàn</h2>${meds}
+  <h2>Khi lên cơn gút cấp</h2><div class="card"><ul class="sub" style="margin:0;padding-left:18px"><li>Nghỉ ngơi, kê cao chân, chườm lạnh vài lần mỗi ngày, uống nhiều nước.</li><li>Dùng đúng thuốc bác sĩ đã dặn cho cơn cấp. Không tự ngưng thuốc hạ acid uric giữa chừng khi chưa hỏi bác sĩ.</li><li>Tránh rượu bia, nội tạng, hải sản, nước hầm xương.</li><li>Đi khám sớm nếu: sốt, khớp sưng đỏ nóng rõ, đau không giảm sau 1 đến 2 ngày, hoặc nhiều khớp cùng lúc. Đi cấp cứu nếu đau ngực, khó thở.</li></ul></div>
+  <div class="sub mt">Nội dung chỉ để tự theo dõi và chuẩn bị hỏi bác sĩ, không thay thế chẩn đoán hay chỉ định điều trị.</div>`;
+}
+function goutDoc(d) {
+  const recs = S.health.records.filter(r => r.v && r.v.uric != null).sort((a, b) => a.date - b.date), f12 = flaresIn(365), fx = medId(/febuxostat/i), mb = medId(/mobic|meloxicam/i), n = d.weeks * 7;
+  const Y = tkYearStat(new Date().getFullYear()), L = [];
+  L.push(`Acid uric: ${recs.length ? recs.slice(-8).map(r => fmtD(r.date) + ' ' + round(r.v.uric, 2)).join('; ') + ' mg/dL' : 'chưa có kết quả'}`);
+  L.push(`Cơn gút 12 tháng: ${f12.length ? f12.length + ' cơn (' + f12.map(f => fmtD(new Date(f.date + 'T12:00')) + ' ' + f.joint + ' đau ' + f.pain + '/10').join('; ') + ')' : 'không ghi nhận'}`);
+  L.push(`Thuốc đã ghi ${n} ngày qua: Febuxostat ${fx ? medDays(fx, n) : 0} ngày, Mobic ${mb ? medDays(mb, n) : 0} ngày`);
+  L.push(`Rượu bia: ${Y.drink}/${Y.n} ngày trong năm có uống (${pc(Y.pct)}); ${round(d.unitsWk, 1)} đơn vị cồn/tuần trong kỳ báo cáo`);
+  if (d.nut) L.push(`Ngày purin vượt giới hạn ${purLimit()} mg: ${d.nut.puOver}/${d.nut.n}`);
+  return L;
+}
 
 /* ---------- Giấc ngủ ---------- */
 const slMin = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
@@ -1712,7 +1789,7 @@ function vExercises() {
 function vProfile() {
   const p = S.profile, t = targets(), hasDemo = S.sessions.some(s => s.demo);
   const f = (lb, path, extra = '') => `<div><label>${lb}</label><input data-in="pf" data-f="${path}" inputmode="decimal" value="${esc(p[path] || '')}" ${extra}></div>`;
-  return `${head('Hồ sơ & mục tiêu')}<a class="btn block" href="#/health">🩺 Hồ sơ sức khoẻ (khám, xét nghiệm)</a><a class="btn block mt" href="#/doctor">📄 Báo cáo gửi bác sĩ</a><a class="btn block mt" href="#/track">💊 Thuốc và rượu bia theo ngày</a>${lockCard()}<div class="card"><label>Tên</label><input data-in="pf" data-f="name" data-s="1" value="${esc(p.name)}">
+  return `${head('Hồ sơ & mục tiêu')}<a class="btn block" href="#/health">🩺 Hồ sơ sức khoẻ (khám, xét nghiệm)</a><a class="btn block mt" href="#/doctor">📄 Báo cáo gửi bác sĩ</a><a class="btn block mt" href="#/gout">🦶 Gút và acid uric</a><a class="btn block mt" href="#/track">💊 Thuốc và rượu bia theo ngày</a>${lockCard()}<div class="card"><label>Tên</label><input data-in="pf" data-f="name" data-s="1" value="${esc(p.name)}">
   <div class="grid2"><div><label>Giới tính</label><select data-in="pf" data-f="sex" data-s="1"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Nam</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Nữ</option></select></div>${f('Tuổi', 'age')}</div>
   <div class="grid3">${f('Cao (cm)', 'height')}${f('Nặng (kg)', 'weight')}${f('Mục tiêu (kg)', 'goalWeight')}</div>
   <label>Mục tiêu chính</label><select data-in="pf" data-f="goal" data-s="1"><option value="recomp" ${p.goal === 'recomp' ? 'selected' : ''}>Giảm mỡ và tăng cơ (recomp)</option><option value="giam-mo" ${p.goal === 'giam-mo' ? 'selected' : ''}>Giảm mỡ</option><option value="tang-co" ${p.goal === 'tang-co' ? 'selected' : ''}>Tăng cơ</option></select>
@@ -1760,7 +1837,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1771,6 +1848,8 @@ window.addEventListener('hashchange', render);
 const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
 const curRoutine = () => S.routines.find(x => x.id === (location.hash.split('/')[2]));
 const A = {
+  gtAdd() { const date = $('#gt-date').value, pain = Math.round(num($('#gt-pain').value)); if (!date) return toast('Chọn ngày'); if (pain < 1 || pain > 10) return toast('Mức đau từ 1 đến 10'); goutFix().flares.push({ id: uid(), date, joint: $('#gt-joint').value, pain, days: Math.max(0, Math.round(num($('#gt-days').value))), note: $('#gt-note').value.trim() }); save(); toast('Đã lưu cơn gút'); rerender(); },
+  gtDel(el) { if (!confirm('Xoá cơn gút này?')) return; const G = goutFix(); G.flares = G.flares.filter(f => f.id !== el.dataset.id); save(); rerender(); },
   tkSel(el) { tkD = el.dataset.d; rerender(); },
   tkMonth(el) { const [y, m] = tkM.split('-').map(Number), d = new Date(y, m - 1 + (+el.dataset.v), 1), nm = dk(d.getTime()).slice(0, 7); if (nm > dk().slice(0, 7)) return; tkM = nm; tkD = nm === dk().slice(0, 7) ? dk() : nm + '-01'; rerender(); },
   tkCk(el) { trkEdit(tkD, d => { d.ck[el.dataset.id] = d.ck[el.dataset.id] ? 0 : 1; }); rerender(); },
