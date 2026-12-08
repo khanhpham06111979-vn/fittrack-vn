@@ -129,7 +129,7 @@ const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋�
 function drawNav(route) {
   $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', gout: 'profile', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', gout: 'profile', scan: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -266,7 +266,7 @@ function vWorkout() {
     const lastTxt = last ? last.sets.map(s => tm ? s.r + 's' : (s.w ? s.w + '×' : '') + s.r + (s.rpe ? ' @' + s.rpe : '')).join(' · ') : 'chưa có dữ liệu';
     return `<div class="card"><div class="row"><div class="sp"><h3>${esc(ex.name)}</h3><div class="sub">${esc(ex.g)} · mục tiêu ${ex.min}–${ex.max}${tm ? ' giây' : ' reps'}</div></div><button class="x" data-a="rmEx" data-i="${i}" aria-label="Bỏ bài">🗑</button></div>
     <div class="sub mt">Lần trước: ${esc(lastTxt)}</div>${(i === 0 || ex.big) && !tm && !ex.fixed && last ? warmupTxt(ex, Math.max(...last.sets.map(z => z.w))) : ''}${e.hint ? `<div class="hint">⬆ ${esc(e.hint)}</div>` : ''}
-    <details><summary class="sub" style="cursor:pointer">Cách tập</summary>${ex.img ? `<img src="${ex.img}" alt="${esc(ex.name)}" style="width:100%;max-width:240px;border-radius:12px;margin:8px 0;display:block" loading="lazy">` : ''}<div class="sub">${esc(ex.cue || '')}</div></details>
+    <details><summary class="sub" style="cursor:pointer">Cách tập</summary>${ex.img ? `<img src="${ex.img}" alt="${esc(ex.name)}" style="width:100%;max-width:240px;border-radius:12px;margin:8px 0;display:block" loading="lazy">` : ''}<div class="sub">${esc(ex.cue || '')}</div>${vidBtns(ex)}</details>
     <div class="setrow ${tm ? 'time' : 'rpe'} sub"><span></span>${tm ? '' : '<span>kg</span>'}<span>${tm ? 'giây' : 'reps'}</span>${tm ? '' : '<span>RPE</span>'}<span></span><span></span></div>
     ${e.sets.map((s, j) => `<div class="setrow ${tm ? 'time' : 'rpe'}"><span class="n">${j + 1}</span>
       ${tm ? '' : `<input inputmode="decimal" data-in="ws" data-i="${i}" data-j="${j}" data-f="w" value="${s.w || ''}" placeholder="0">`}
@@ -772,6 +772,7 @@ function vFood() {
   return `${head('Ăn uống')}<div class="row"><button class="btn sm" data-a="dayPrev">‹</button><b class="sp" style="text-align:center">${dayLabel(foodDay)}</b><button class="btn sm" data-a="dayNext" ${isToday ? 'disabled style="opacity:.4"' : ''}>›</button></div>
   <a class="btn block" href="#/subs">☕🍺 Caffeine và rượu bia</a>
   <a class="btn block mt" href="#/track">💊 Thuốc và rượu bia theo ngày</a>
+  <a class="btn block mt" href="#/scan">📷 Chụp ảnh tính calo (AI)</a>
   <div class="grid2 mt"><a class="btn" href="#/next">🍽 Ăn gì tiếp?</a><button class="btn" data-a="copyOpen">📋 Chép bữa</button><button class="btn" data-a="tplOpen">⭐ Mẫu bữa</button><button class="btn" data-a="rbOpen">🧮 Tạo món</button><a class="btn" href="#/window">🕗 Cửa sổ ăn</a><a class="btn" href="#/adapt">🎯 Calo thích ứng</a></div>
   <div class="card"><div class="row"><b style="font-size:24px">${Math.round(tot.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><span class="sub">còn ${Math.max(0, Math.round(t.kcal - tot.k))}</span></div>
   <div class="bar"><i class="${tot.k > t.kcal * 1.1 ? 'over' : ''}" style="width:${Math.min(100, tot.k / t.kcal * 100)}%"></i></div>
@@ -1483,6 +1484,64 @@ function goutDoc(d) {
   return L;
 }
 
+/* ---------- Video hướng dẫn tập ---------- */
+const ytUrl = n => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(n + ' cách tập đúng kỹ thuật');
+const vidBtns = ex => { const mine = (S.exVid || {})[ex.id]; return `<div class="row mt" style="gap:6px;flex-wrap:wrap"><a class="btn sm" href="${ytUrl(ex.name)}" target="_blank" rel="noopener">▶️ Xem video hướng dẫn</a>${mine ? `<a class="btn sm" href="${esc(mine)}" target="_blank" rel="noopener">🎬 Video của tôi</a>` : ''}<button class="btn sm" data-a="exVid" data-id="${esc(ex.id)}">${mine ? 'Đổi' : 'Gắn'} link video</button></div>`; };
+
+/* ---------- Chụp ảnh tính calo bằng AI (dùng khoá API của bạn) ---------- */
+const AIK = 'fittrack-ai-v1', AI_DEF = { gemini: 'gemini-2.5-flash', claude: 'claude-haiku-5-5' };
+let AI = (() => { try { return { p: 'gemini', key: '', model: '', ...JSON.parse(localStorage.getItem(AIK)) }; } catch (e) { return { p: 'gemini', key: '', model: '' }; } })();
+const aiSave = () => { try { localStorage.setItem(AIK, JSON.stringify(AI)); } catch (e) {} };
+let scan = { img: null, res: null, busy: false, err: '', ref: 'none', note: '' };
+const SCAN_REF = { none: 'Không có vật tham chiếu. Giả định đĩa ăn đường kính 24–26 cm, bát cơm miệng 11–12 cm.', chopsticks: 'Có đôi đũa trong ảnh (dài khoảng 23–25 cm), dùng làm thước đo.', spoon: 'Có muỗng canh trong ảnh (dài khoảng 17–19 cm), dùng làm thước đo.', card: 'Có thẻ ngân hàng trong ảnh (8,56 × 5,4 cm), dùng làm thước đo.', hand: 'Có bàn tay người lớn cạnh món (lòng bàn tay ngang khoảng 8–9 cm), dùng làm thước đo.' };
+const aiImg = file => new Promise((res, rej) => { const r = new FileReader(); r.onerror = () => rej(new Error('img')); r.onload = () => { const im = new Image(); im.onerror = () => rej(new Error('img')); im.onload = () => { const sc = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.82)); }; im.src = r.result; }; r.readAsDataURL(file); });
+const aiPrompt = () => `Bạn là chuyên gia dinh dưỡng am hiểu món Việt. Hãy phân tích ảnh bữa ăn và trả về DUY NHẤT một đối tượng JSON, không thêm chữ nào khác, đúng dạng:
+{"items":[{"name":"tên món tiếng Việt","grams":số gram (hoặc ml nếu là đồ uống),"kcal":số,"protein":số gam,"carbs":số gam,"fat":số gam,"sugar":số gam,"purine_mg":số mg ước tính,"confidence":"thấp|vừa|cao"}],"note":"một câu lưu ý ngắn"}
+Quy tắc: tách riêng từng món nhìn thấy; ước lượng khẩu phần từ kích thước đĩa, bát, dụng cụ trong ảnh; tính cả dầu mỡ và nước chấm nếu thấy rõ; ${SCAN_REF[scan.ref] || SCAN_REF.none}${scan.note ? ' Người dùng mô tả thêm: ' + scan.note.replace(/[\r\n]+/g, ' ').slice(0, 300) + '.' : ''} Nếu ảnh không có đồ ăn, trả "items":[].`;
+function aiParse(txt) {
+  const m = String(txt || '').match(/\{[\s\S]*\}/); if (!m) throw new Error('parse'); const j = JSON.parse(m[0]), n = (v, lo, hi) => { const x = Number(v); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : 0; };
+  const items = (Array.isArray(j.items) ? j.items : []).slice(0, 12).map(x => { const g = Math.max(1, n(x.grams, 1, 3000)); return { name: String(x.name || 'Món ăn').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80) || 'Món ăn', g, k: n(x.kcal, 0, 5000), p: n(x.protein, 0, 300), c: n(x.carbs, 0, 600), f: n(x.fat, 0, 300), su: n(x.sugar, 0, 300), pu: n(x.purine_mg, 0, 2000), conf: ['thấp', 'vừa', 'cao'].includes(x.confidence) ? x.confidence : 'vừa', on: true, g0: g }; });
+  return { items, note: String(j.note || '').slice(0, 300) };
+}
+async function aiScanCall() {
+  const b64 = scan.img.split(',')[1], model = AI.model || AI_DEF[AI.p], prompt = aiPrompt(); let r, j, txt;
+  try {
+    if (AI.p === 'gemini') {
+      r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': AI.key }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }) });
+      j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }
+      txt = (((j.candidates || [])[0] || {}).content || {}).parts; txt = (txt || []).map(p => p.text || '').join('');
+    } else {
+      r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': AI.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model, max_tokens: 1200, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: prompt }] }] }) });
+      j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error((j.error && j.error.message) || 'HTTP ' + r.status); e.status = r.status; throw e; }
+      txt = (j.content || []).map(c => c.text || '').join('');
+    }
+  } catch (e) { if (e.status) throw e; const x = new Error('net'); throw x; }
+  return aiParse(txt);
+}
+const aiErr = e => { const m = e && e.message, s = e && e.status; return m === 'net' ? 'Không kết nối được. Kiểm tra mạng rồi thử lại.' : s === 400 && /key|api/i.test(m) ? 'Khoá API không hợp lệ.' : s === 401 || s === 403 ? 'Khoá API sai hoặc chưa có quyền. Kiểm tra lại khoá.' : s === 404 ? 'Không tìm thấy mô hình "' + (AI.model || AI_DEF[AI.p]) + '". Hãy đổi tên mô hình trong phần cài đặt.' : s === 429 ? 'Đã hết lượt dùng hoặc gọi quá nhanh. Đợi một lúc rồi thử lại.' : m === 'parse' ? 'AI trả về kết quả khó đọc. Hãy thử lại với ảnh rõ hơn.' : 'Lỗi: ' + String(m || 'không rõ').slice(0, 160); };
+function vScan() {
+  const hasKey = !!AI.key, tot = scan.res ? scan.res.items.filter(x => x.on).reduce((t, x) => ({ k: t.k + x.k, p: t.p + x.p, c: t.c + x.c, f: t.f + x.f, pu: t.pu + x.pu }), { k: 0, p: 0, c: 0, f: 0, pu: 0 }) : null;
+  const setup = `<div class="card"><label>Nhà cung cấp AI</label><select id="ai-p"><option value="gemini" ${AI.p === 'gemini' ? 'selected' : ''}>Google Gemini (có hạn mức miễn phí)</option><option value="claude" ${AI.p === 'claude' ? 'selected' : ''}>Anthropic Claude (tính phí theo lượt)</option></select>
+    <label>Khoá API</label><input id="ai-key" type="password" autocomplete="off" autocapitalize="off" placeholder="${hasKey ? '•••••••• (đã lưu, nhập mới để thay)' : 'Dán khoá API'}">
+    <label>Tên mô hình (để trống dùng mặc định)</label><input id="ai-model" value="${esc(AI.model || '')}" placeholder="${esc(AI_DEF[AI.p])}" autocapitalize="off">
+    <div class="grid2 mt"><button class="btn pri" data-a="aiSaveKey">Lưu</button>${hasKey ? '<button class="btn danger" data-a="aiClear">Xoá khoá</button>' : '<span></span>'}</div>
+    <details class="mt"><summary class="sub">Cách lấy khoá API</summary><ol class="sub" style="padding-left:18px"><li><b>Gemini:</b> mở aistudio.google.com/apikey, đăng nhập Google, bấm Create API key rồi sao chép.</li><li><b>Claude:</b> mở console.anthropic.com, vào API Keys, tạo khoá (cần nạp một ít tiền trước).</li><li>Dán khoá vào ô trên rồi bấm Lưu.</li></ol></details>
+    <div class="sub mt">Riêng tư: ảnh được gửi thẳng từ điện thoại của bạn đến nhà cung cấp AI bằng khoá của bạn, không qua máy chủ nào của app. Khoá chỉ lưu trên máy này, không đồng bộ và không nằm trong file xuất. Chỉ chụp món ăn, tránh chụp giấy tờ hay khuôn mặt.</div></div>`;
+  if (!hasKey) return `${head('Chụp ảnh tính calo', '#/food')}<div class="ins info"><b>Cần khoá API để dùng AI nhận diện món</b><div class="sub">Làm một lần, mất vài phút. Sau đó chụp ảnh là có ước tính calo, đạm, bột, béo và purin.</div></div>${setup}`;
+  const refs = [['none', 'Không có'], ['chopsticks', 'Đôi đũa'], ['spoon', 'Muỗng canh'], ['card', 'Thẻ ATM'], ['hand', 'Bàn tay']];
+  const cap = `<div class="card"><div class="grid2"><label class="btn pri" style="margin:0;text-align:center">📷 Chụp ảnh<input type="file" accept="image/*" capture="environment" data-in="scanImg" hidden></label><label class="btn" style="margin:0;text-align:center">🖼️ Chọn từ máy<input type="file" accept="image/*" data-in="scanImg" hidden></label></div>
+    ${scan.img ? `<img src="${scan.img}" alt="Ảnh món ăn" style="width:100%;border-radius:14px;margin-top:12px;display:block">` : '<div class="sub mt">Chụp thẳng từ trên xuống, đủ sáng, thấy rõ cả đĩa. Đặt đôi đũa hoặc muỗng cạnh món giúp ước lượng khẩu phần chính xác hơn.</div>'}
+    <label>Vật để so sánh kích thước trong ảnh</label><select data-in="scanRef">${refs.map(r => `<option value="${r[0]}" ${scan.ref === r[0] ? 'selected' : ''}>${r[1]}</option>`).join('')}</select>
+    <label>Mô tả thêm (không bắt buộc)</label><input data-in="scanNote" value="${esc(scan.note)}" placeholder="vd: 1 bát cơm đầy, thịt kho ít nước mắm">
+    <button class="btn pri block mt" data-a="scanGo" ${scan.img && !scan.busy ? '' : 'disabled'}>${scan.busy ? '⏳ Đang phân tích...' : '🔎 Phân tích bằng AI'}</button>${scan.err ? `<div class="ins warn"><b>${esc(scan.err)}</b></div>` : ''}</div>`;
+  let res = '';
+  if (scan.res) {
+    res = scan.res.items.length ? `<h2>Kết quả ước tính</h2><div class="card">${scan.res.items.map((x, i) => `<div class="item" style="align-items:flex-start"><label style="margin:0"><input type="checkbox" data-in="scanOn" data-i="${i}" ${x.on ? 'checked' : ''}></label><div class="sp"><input data-in="scanN" data-i="${i}" value="${esc(x.name)}" style="font-weight:700"><div class="grid2 mt"><div><label>Khối lượng (g/ml)</label><input data-in="scanG" data-i="${i}" inputmode="decimal" value="${Math.round(x.g)}"></div><div><label>kcal</label><input data-in="scanK" data-i="${i}" inputmode="decimal" value="${Math.round(x.k)}"></div></div><div class="sub">Đạm ${round(x.p, 1)} g · Bột ${round(x.c, 1)} g · Béo ${round(x.f, 1)} g · Đường ${round(x.su, 1)} g · 🧪 purin ${Math.round(x.pu)} mg · độ tin cậy ${x.conf}</div></div></div>`).join('')}
+      <div class="row mt"><b class="sp">Tổng: ${Math.round(tot.k)} kcal · đạm ${Math.round(tot.p)} g · 🧪 ${Math.round(tot.pu)} mg purin</b></div><label>Giờ ăn</label><input id="sc-t" type="time" value="${nowT()}"><button class="btn pri block mt" data-a="scanAdd">Thêm vào nhật ký ăn uống</button></div>${scan.res.note ? `<div class="ins info"><b>Lưu ý từ AI</b><div class="sub">${esc(scan.res.note)}</div></div>` : ''}` : '<div class="ins warn"><b>AI không thấy món ăn trong ảnh</b><div class="sub">Thử chụp gần hơn, đủ sáng, hoặc mô tả thêm.</div></div>';
+  }
+  return `${head('Chụp ảnh tính calo', '#/food')}${cap}${res}<div class="sub mt">Đây là ước tính từ ảnh, sai số thường khoảng 20 đến 30% hoặc hơn, nhất là nước chấm, dầu mỡ và phần bị che khuất. Hãy chỉnh khối lượng và kcal cho đúng thực tế. Purin chỉ để tham khảo, không phải kết quả xét nghiệm.</div><details class="mt"><summary class="sub">Cài đặt AI (nhà cung cấp, khoá, mô hình)</summary>${setup}</details>`;
+}
+
 /* ---------- Giấc ngủ ---------- */
 const slMin = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
 const hmStr = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
@@ -1781,7 +1840,7 @@ function vReport(key) {
 /* ---------- Thư viện bài ---------- */
 function vExercises() {
   const groups = {}; allEx().forEach(e => (groups[e.g] = groups[e.g] || []).push(e));
-  return `${head('Thư viện bài tập', '#/train')}${Object.entries(groups).map(([g, l]) => `<h2>${esc(g)}</h2><div class="card">${l.map(e => `<div class="item">${e.img ? `<img src="${e.img}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:10px" loading="lazy">` : ''}<div class="sp"><b>${esc(e.name)}</b><div class="sub">${esc(e.cue || '')}</div></div><span class="chip">${e.min}–${e.max}</span></div>`).join('')}</div>`).join('')}
+  return `${head('Thư viện bài tập', '#/train')}${Object.entries(groups).map(([g, l]) => `<h2>${esc(g)}</h2><div class="card">${l.map(e => `<div class="item">${e.img ? `<img src="${e.img}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:10px" loading="lazy">` : ''}<div class="sp"><b>${esc(e.name)}</b><div class="sub">${esc(e.cue || '')}</div></div><a class="btn sm" href="${ytUrl(e.name)}" target="_blank" rel="noopener" aria-label="Xem video hướng dẫn">▶️</a><span class="chip">${e.min}–${e.max}</span></div>`).join('')}</div>`).join('')}
   <h2>Thêm bài riêng</h2><div class="card"><label>Tên bài</label><input id="x-n"><label>Nhóm cơ</label><input id="x-g" placeholder="vd Ngực"><label>Loại</label><select id="x-t"><option value="machine">Có tạ (kg)</option><option value="bw">Tạ cơ thể</option><option value="time">Tính giây</option></select><button class="btn pri block mt" data-a="addEx2">Thêm</button></div>`;
 }
 
@@ -1837,7 +1896,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'scan': html = vScan(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1848,6 +1907,16 @@ window.addEventListener('hashchange', render);
 const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
 const curRoutine = () => S.routines.find(x => x.id === (location.hash.split('/')[2]));
 const A = {
+  exVid(el) { const cur = (S.exVid || {})[el.dataset.id] || '', v = prompt('Dán link video hướng dẫn (YouTube, TikTok, Drive...). Để trống để xoá.', cur); if (v === null) return; const u = v.trim(); if (u && !/^https?:\/\//i.test(u)) return toast('Link phải bắt đầu bằng http hoặc https'); S.exVid = S.exVid || {}; if (u) S.exVid[el.dataset.id] = u; else delete S.exVid[el.dataset.id]; save(); rerender(); },
+  aiSaveKey() { const k = $('#ai-key').value.trim(); AI.p = $('#ai-p').value; AI.model = $('#ai-model').value.trim(); if (k) AI.key = k; if (!AI.key) return toast('Dán khoá API'); aiSave(); toast('Đã lưu'); rerender(); },
+  aiClear() { if (!confirm('Xoá khoá API khỏi máy này?')) return; AI.key = ''; aiSave(); scan.res = null; rerender(); },
+  async scanGo() { if (!scan.img || scan.busy) return; scan.busy = true; scan.err = ''; scan.res = null; rerender(); try { scan.res = await aiScanCall(); } catch (e) { scan.err = aiErr(e); } scan.busy = false; rerender(); },
+  scanAdd() {
+    const its = (scan.res ? scan.res.items : []).filter(x => x.on); if (!its.length) return toast('Chọn ít nhất một món'); const t = ($('#sc-t').value || nowT()), day = dk(), l = (S.food[day] = S.food[day] || []);
+    its.forEach(x => { let n = x.name + ' (ảnh AI)', i = 2; while (foodPool().some(f => f.n.toLowerCase() === n.toLowerCase())) n = x.name + ' (ảnh AI ' + i++ + ')'; const g = Math.max(1, Math.round(x.g)), k = Math.round(x.k), p = round(x.p, 1);
+      S.customFoods.push({ n, k, p, g, pu: Math.round(x.pu), c: round(x.c, 1), f: round(x.f, 1), su: round(x.su, 1) }); l.push({ n, k, p, t, q: 1, sg: g, gr: g }); });
+    save(); scan.img = null; scan.res = null; scan.note = ''; foodDay = day; toast('Đã thêm ' + its.length + ' món'); location.hash = '#/food'; rerender();
+  },
   gtAdd() { const date = $('#gt-date').value, pain = Math.round(num($('#gt-pain').value)); if (!date) return toast('Chọn ngày'); if (pain < 1 || pain > 10) return toast('Mức đau từ 1 đến 10'); goutFix().flares.push({ id: uid(), date, joint: $('#gt-joint').value, pain, days: Math.max(0, Math.round(num($('#gt-days').value))), note: $('#gt-note').value.trim() }); save(); toast('Đã lưu cơn gút'); rerender(); },
   gtDel(el) { if (!confirm('Xoá cơn gút này?')) return; const G = goutFix(); G.flares = G.flares.filter(f => f.id !== el.dataset.id); save(); rerender(); },
   tkSel(el) { tkD = el.dataset.d; rerender(); },
@@ -2197,6 +2266,13 @@ function onInput(e, committed) {
       if (h.recheck) H.recheck = h.recheck; save(); toast('Đã nhập dữ liệu'); rerender();
     } catch (e) { toast('File không hợp lệ'); } }; r.readAsText(fl);
   }
+  else if (committed && k === 'scanImg') { const fl = el.files[0]; if (!fl) return; aiImg(fl).then(u => { scan.img = u; scan.res = null; scan.err = ''; rerender(); }).catch(() => { scan.err = 'Không đọc được ảnh này.'; rerender(); }); }
+  else if (committed && k === 'scanRef') { scan.ref = el.value; }
+  else if (k === 'scanNote') { scan.note = el.value; }
+  else if (committed && k === 'scanOn') { scan.res.items[+el.dataset.i].on = el.checked; rerender(); }
+  else if (committed && k === 'scanN') { scan.res.items[+el.dataset.i].name = el.value.trim() || 'Món ăn'; }
+  else if (committed && k === 'scanG') { const it = scan.res.items[+el.dataset.i], g = Math.max(1, num(el.value)), r = g / it.g; ['k', 'p', 'c', 'f', 'su', 'pu'].forEach(f => { it[f] *= r; }); it.g = g; rerender(); }
+  else if (committed && k === 'scanK') { scan.res.items[+el.dataset.i].k = Math.max(0, num(el.value)); rerender(); }
   else if (k === 'tkNote') { trkEdit(tkD, d => { d.note = el.value.trim(); }); }
   else if (committed && k === 'lkTmo') { LK.tmo = +el.value; lkSave(); toast('Đã lưu'); }
   else if (committed && k === 'rmTime') { if (el.value) { S.remind.time = el.value; save(); schedNotif(); } }
