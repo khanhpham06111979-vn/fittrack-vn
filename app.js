@@ -1252,7 +1252,7 @@ const cafOf = e => (e.caf != null ? e.caf : ((foodPool().find(f => f.n === e.n) 
 const ethOf = e => (e.eth != null ? e.eth : ((foodPool().find(f => f.n === e.n) || {}).eth || 0)) * e.q;
 function subDay(k) {
   let caf = 0, cafPm = 0, cafLast = null, eth = 0; foodOf(k).forEach(e => { const c = cafOf(e), a = ethOf(e), m = e.t ? hm(e.t) : null; caf += c; eth += a; if (c > 0 && m !== null) { if (m >= 14 * 60) cafPm += c; cafLast = cafLast === null ? m : Math.max(cafLast, m); } });
-  eth += trkEth(k); return { caf, cafPm, cafLast, eth, units: eth / 10, drank: trkDrank(k) };
+  eth = Math.max(eth, trkEth(k)); return { caf, cafPm, cafLast, eth, units: eth / 10, drank: trkDrank(k) };
 }
 function subLinks() {
   const out = [], A = avgOf, rows = S.sleep.map(x => ({ x, s: subDay(dk(new Date(x.d + 'T12:00').getTime() - DAY)), dur: slDur(x), q: x.q })); if (rows.length < 3) return out;
@@ -1307,18 +1307,22 @@ const trkFix = () => { if (!S.trk || typeof S.trk !== 'object') S.trk = {}; if (
 const trkOf = k => (trkFix().days[k]) || null;
 const trkEthOf = d => d ? TK_ALC.reduce((t, a) => t + (d.al && d.al[a[0]] > 0 ? d.al[a[0]] * a[2] : 0), 0) + (d.x || []).reduce((t, x) => t + x.ml * x.abv / 100 * 0.789 * (x.q || 1), 0) : 0;
 const trkEth = k => trkEthOf(S.trk && S.trk.days ? S.trk.days[k] : null);
-const trkDrank = k => { const d = S.trk && S.trk.days ? S.trk.days[k] : null; return !!d && (!!d.drank || trkEthOf(d) > 0); };
+const trkFood = k => foodOf(k).map(e => ({ e, eth: ethOf(e) })).filter(x => x.eth > 0);
+const trkFoodEth = k => trkFood(k).reduce((t, x) => t + x.eth, 0);
+const trkDayEth = k => Math.max(trkEth(k), trkFoodEth(k));
+const trkDrank = k => { const d = S.trk && S.trk.days ? S.trk.days[k] : null; return (!!d && (!!d.drank || trkEthOf(d) > 0)) || trkFoodEth(k) > 0; };
 const trkEmpty = d => !Object.values(d.ck || {}).some(Boolean) && !d.drank && !Object.values(d.al || {}).some(v => v > 0) && !(d.x || []).length && !d.note;
 function trkEdit(k, fn) { const T = trkFix(); const d = T.days[k] || (T.days[k] = { ck: {}, al: {}, x: [], note: '' }); d.ck = d.ck || {}; d.al = d.al || {}; d.x = d.x || []; fn(d); if (trkEmpty(d)) delete T.days[k]; save(); }
 let tkM = dk().slice(0, 7), tkD = dk();
 const tkMonthStat = ym => {
-  const T = trkFix(), [y, m] = ym.split('-').map(Number), n = new Date(y, m, 0).getDate(), today = dk(), o = { n, passed: 0, drink: 0, units: 0, cnt: {}, x: 0, med: {}, streak: 0, noQty: 0 };
+  const T = trkFix(), [y, m] = ym.split('-').map(Number), n = new Date(y, m, 0).getDate(), today = dk(), o = { n, passed: 0, drink: 0, units: 0, cnt: {}, fcnt: {}, x: 0, med: {}, streak: 0, noQty: 0 };
   T.items.forEach(i => o.med[i.id] = 0);
   for (let d = 1; d <= n; d++) {
-    const k = ym + '-' + String(d).padStart(2, '0'); if (k > today) break; o.passed++; const e = T.days[k]; if (!e) continue;
-    T.items.forEach(i => { if (e.ck && e.ck[i.id]) o.med[i.id]++; });
-    const eth = trkEthOf(e); if (e.drank || eth > 0) { o.drink++; o.units += eth / 10; if (eth === 0) o.noQty++; }
-    TK_ALC.forEach(a => { if (e.al && e.al[a[0]] > 0) o.cnt[a[0]] = (o.cnt[a[0]] || 0) + e.al[a[0]]; }); (e.x || []).forEach(x => o.x += x.q || 1);
+    const k = ym + '-' + String(d).padStart(2, '0'); if (k > today) break; o.passed++; const e = T.days[k], fe = trkFoodEth(k); if (!e && !fe) continue;
+    if (e) T.items.forEach(i => { if (e.ck && e.ck[i.id]) o.med[i.id]++; });
+    const te = trkEthOf(e), eth = Math.max(te, fe); if ((e && e.drank) || eth > 0) { o.drink++; o.units += eth / 10; if (eth === 0) o.noQty++; }
+    if (fe > 0 && fe >= te) trkFood(k).forEach(x => { o.fcnt[x.e.n] = (o.fcnt[x.e.n] || 0) + x.e.q; });
+    else if (e) { TK_ALC.forEach(a => { if (e.al && e.al[a[0]] > 0) o.cnt[a[0]] = (o.cnt[a[0]] || 0) + e.al[a[0]]; }); (e.x || []).forEach(x => o.x += x.q || 1); }
   }
   return o;
 };
@@ -1333,14 +1337,14 @@ function vTrack() {
     cells += `<button class="tkc${k === tkD ? ' sel' : ''}${k === today ? ' today' : ''}${dr ? ' drk' : ''}" ${fut ? 'disabled' : ''} data-a="tkSel" data-d="${k}"><b>${d}</b><span>${med ? '💊' : ''}${dr ? '🍺' : ''}${oth && !med && !dr ? '·' : ''}</span></button>`;
   }
   const cal = `<div class="tkg">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<em>${x}</em>`).join('')}${cells}</div><div class="sub">💊 có uống thuốc · 🍺 có uống rượu bia · chạm một ngày để ghi hoặc sửa.</div>`;
-  const e = T.days[tkD] || { ck: {}, al: {}, x: [], note: '' }, eth = trkEthOf(e), dd = new Date(tkD + 'T12:00'), dlabel = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][dd.getDay()] + ' ' + dd.getDate() + '/' + (dd.getMonth() + 1) + '/' + dd.getFullYear();
+  const e = T.days[tkD] || { ck: {}, al: {}, x: [], note: '' }, eth = Math.max(trkEthOf(e), trkFoodEth(tkD)), fl = trkFood(tkD), dd = new Date(tkD + 'T12:00'), dlabel = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][dd.getDay()] + ' ' + dd.getDate() + '/' + (dd.getMonth() + 1) + '/' + dd.getFullYear();
   const items = T.items.map(i => `<div class="row"><button class="btn tkck${e.ck && e.ck[i.id] ? ' on' : ''} sp" data-a="tkCk" data-id="${i.id}">${e.ck && e.ck[i.id] ? '✅' : '⬜'} ${i.t === 'med' ? '💊' : '🔹'} ${esc(i.n)}</button></div>`).join('');
   const alc = TK_ALC.map(a => { const q = (e.al && e.al[a[0]]) || 0; return `<div class="tkal"><span class="sp">${a[1]}</span><button class="btn sm" data-a="tkAl" data-id="${a[0]}" data-v="-1" ${q ? '' : 'disabled'}>−</button><b>${q}</b><button class="btn sm" data-a="tkAl" data-id="${a[0]}" data-v="1">+</button></div>`; }).join('');
   const xs = (e.x || []).map((x, i) => `<div class="tkal"><span class="sp">${esc(x.n || 'Rượu bia khác')} · ${x.ml}ml ${x.abv}%${(x.q || 1) > 1 ? ' × ' + x.q : ''}</span><button class="btn sm" data-a="tkXdel" data-i="${i}">Xoá</button></div>`).join('');
   const sum = eth > 0 ? `<div class="ins ${fattyLiver() || uricHigh() ? 'warn' : 'info'}"><b>${round(eth / 10, 1)} đơn vị cồn (${Math.round(eth)} g cồn)</b><div class="sub">${fattyLiver() || uricHigh() ? 'Bạn có gan nhiễm mỡ hoặc acid uric cao: bia rượu làm nặng thêm cả hai.' : '1 đơn vị = 10 g cồn.'}</div></div>` : e.drank ? '<div class="sub mt">Ngày này có uống nhưng chưa ghi số lượng.</div>' : '';
-  const mrows = Array.from({ length: 12 }, (_, i) => { const ym = y + '-' + String(i + 1).padStart(2, '0'), s = tkMonthStat(ym), q = Object.values(s.cnt).reduce((a, b) => a + b, 0) + s.x; return { ym, i, s, q, any: s.drink || Object.values(s.med).some(v => v) }; });
+  const mrows = Array.from({ length: 12 }, (_, i) => { const ym = y + '-' + String(i + 1).padStart(2, '0'), s = tkMonthStat(ym), q = Object.values(s.cnt).reduce((a, b) => a + b, 0) + Object.values(s.fcnt).reduce((a, b) => a + b, 0) + s.x; return { ym, i, s, q, any: s.drink || Object.values(s.med).some(v => v) }; });
   const year = `<table class="rt"><tr><th>Tháng</th><th>Ngày uống</th><th>Lon/ly</th><th>Cồn (đv)</th><th>Ngày thuốc</th></tr>${mrows.map(r => `<tr${r.ym === tkM ? ' style="font-weight:700"' : ''}><td>${r.i + 1}</td><td>${r.s.drink || '–'}</td><td>${r.q || (r.s.noQty ? '?' : '–')}</td><td>${r.s.units ? round(r.s.units, 1) : '–'}</td><td>${T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id]).some(v => v) ? Math.max(...T.items.filter(x => x.t === 'med').map(x => r.s.med[x.id])) : '–'}</td></tr>`).join('')}</table><div class="sub">"?" là ngày có uống nhưng chưa ghi số lượng. Ngày thuốc là số ngày nhiều nhất trong các loại thuốc.</div>`;
-  const cnt = TK_ALC.filter(a => st.cnt[a[0]]).map(a => `${st.cnt[a[0]]} × ${a[1].replace(/^\S+\s/, '')}`).concat(st.x ? [st.x + ' lần rượu bia khác'] : []).join(', ');
+  const cnt = TK_ALC.filter(a => st.cnt[a[0]]).map(a => `${st.cnt[a[0]]} × ${a[1].replace(/^\S+\s/, '')}`).concat(Object.entries(st.fcnt).map(([n, q]) => `${round(q, 1)} × ${n}`)).concat(st.x ? [st.x + ' lần rượu bia khác'] : []).join(', ');
   const dry = tkDry(), hl = fattyLiver() || uricHigh();
   const ins = [];
   if (st.passed) ins.push(`<div class="ins ${st.drink > 8 || (hl && st.drink) ? 'warn' : 'good'}"><b>Tháng ${m}: ${st.drink} ngày uống rượu bia / ${st.passed} ngày</b><div class="sub">${st.units ? round(st.units, 1) + ' đơn vị cồn' + (cnt ? ' (' + esc(cnt) + ')' : '') + '. ' : ''}${st.noQty ? st.noQty + ' ngày chưa ghi số lượng. ' : ''}${ps.passed ? `Tháng trước: ${ps.drink} ngày.` : ''}${hl && st.drink ? ' Bạn có gan nhiễm mỡ hoặc acid uric cao, nên giảm dần và hỏi bác sĩ.' : ''}</div></div>`);
@@ -1351,7 +1355,7 @@ function vTrack() {
   <div class="row"><button class="btn sm" data-a="tkMonth" data-v="-1">‹</button><b class="sp" style="text-align:center">Tháng ${m}/${y}</b><button class="btn sm" data-a="tkMonth" data-v="1" ${tkM >= today.slice(0, 7) ? 'disabled' : ''}>›</button></div>
   <div class="card">${cal}</div>${meds ? `<div class="mt">${meds}</div>` : ''}${ins.join('')}
   <h2>${dlabel}</h2><div class="card">${items}
-  <hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><b>🍺 Rượu bia ngày này</b>${alc}${xs}
+  <hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><b>🍺 Rượu bia ngày này</b>${fl.length ? `<div class="ins info"><b>🍽️ Đã ghi ở mục Ăn uống</b><div class="sub">${fl.map(x => round(x.e.q, 1) + ' × ' + esc(x.e.n) + ' (' + round(x.eth / 10, 1) + ' đơn vị cồn)').join('<br>')}</div><div class="sub">Tính tự động. Nếu ghi thêm cùng số bia ở dưới, app lấy số lớn hơn, không cộng đôi.</div></div>` : ''}${alc}${xs}
   <div class="sub mt">Rượu bia khác (ghi theo thể tích và nồng độ):</div><div class="grid3"><div><label>Tên</label><input id="tk-xn" placeholder="vd Rượu nhà"></div><div><label>ml</label><input id="tk-xml" inputmode="decimal" placeholder="100"></div><div><label>Độ cồn %</label><input id="tk-xabv" inputmode="decimal" placeholder="40"></div></div><button class="btn block mt" data-a="tkX">Thêm rượu bia khác</button>
   <button class="btn block mt tkck${e.drank ? ' on' : ''}" data-a="tkDrank">${e.drank ? '✅' : '⬜'} Có uống nhưng không nhớ số lượng</button>${sum}
   <label>Ghi chú</label><input data-in="tkNote" value="${esc(e.note || '')}" placeholder="vd: nhậu tối, đau khớp, uống nhiều nước"></div>
@@ -1361,7 +1365,7 @@ function vTrack() {
   <h2>Nhập từ file</h2><div class="card"><label class="btn block" style="margin:0">📥 Nhập file theo dõi (.json)<input type="file" accept="application/json" data-in="himport" hidden></label><div class="sub mt">Dùng cùng nút nhập file sức khoẻ. Dữ liệu cũ được giữ, chỉ bổ sung thêm.</div></div>
   <div class="sub mt">Đơn vị cồn tính theo công thức: ml × % × 0,789 ÷ 10 g. Số liệu rượu bia chỉ để theo dõi, thuốc cần dùng theo chỉ định bác sĩ.</div>`;
 }
-const trkQuick = () => { const T = trkFix(), k = dk(), e = T.days[k] || { ck: {} }, meds = T.items.filter(i => i.t === 'med'), eth = trkEthOf(T.days[k]);
+const trkQuick = () => { const T = trkFix(), k = dk(), e = T.days[k] || { ck: {} }, meds = T.items.filter(i => i.t === 'med'), eth = trkDayEth(k);
   return `<h2>Thuốc và rượu bia hôm nay</h2><div class="card">${meds.map(i => `<button class="btn sm tkck${e.ck && e.ck[i.id] ? ' on' : ''}" data-a="tkCkH" data-id="${i.id}" style="margin:0 6px 6px 0">${e.ck && e.ck[i.id] ? '✅' : '⬜'} ${esc(i.n)}</button>`).join('')}<div class="row"><span class="sp sub">${trkDrank(k) ? '🍺 Hôm nay có uống' + (eth ? ': ' + round(eth / 10, 1) + ' đơn vị cồn' : '') : 'Hôm nay chưa ghi rượu bia'}</span><a class="btn sm" href="#/track">Mở bảng tháng</a></div></div>`; };
 
 /* ---------- Giấc ngủ ---------- */
