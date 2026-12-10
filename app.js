@@ -17,7 +17,10 @@ const hband = h => h >= 5 && h < 11 ? 'Sáng' : h >= 11 && h < 14 ? 'Trưa' : h 
 const fmtDur = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m >= 60 ? Math.floor(m / 60) + 'g' + String(m % 60).padStart(2, '0') + 'p' : m + ':' + String(s % 60).padStart(2, '0'); };
 
 /* ---------- Trạng thái ---------- */
-const KEY = 'fittrack-vn-v1';
+/* Chuyển khoá lưu trữ sang tên mới (My Gym Home). Chép sang khoá mới, đọc lại để kiểm tra rồi mới xoá khoá cũ. */
+const KEY_MAP = { 'fittrack-vn-v1': 'mgh-v1', 'fittrack-lock-v1': 'mgh-lock-v1', 'fittrack-ai-v1': 'mgh-ai-v1', 'fittrack-club-v1': 'mgh-club-v1', 'fittrack-track-v1': 'mgh-track-v1', 'fittrack-dim': 'mgh-dim', 'fittrack-sync-v1': 'mgh-sync-v1' };
+(function () { try { for (const o in KEY_MAP) { const v = localStorage.getItem(o); if (v === null) continue; const n = KEY_MAP[o]; if (localStorage.getItem(n) === null) { localStorage.setItem(n, v); if (localStorage.getItem(n) === v) localStorage.removeItem(o); } else localStorage.removeItem(o); } } catch (e) { } })();
+const KEY = 'mgh-v1';
 const defaults = () => ({
   profile: { name: '', sex: 'm', age: 30, height: 170, weight: 70, goalWeight: 0, goal: 'recomp', activity: 1.375, weeklyGoal: 3, rest: 90, accent: '#B7E21E', mode: 'auto', sleepGoal: 7.5, bedTarget: '23:00', noSugar: true },
   remind: { on: false, days: [1, 3, 5], time: '18:00' }, deload: { on: false, start: 0, last: 0, every: 6 }, customFoods: [],
@@ -532,13 +535,13 @@ function drawPicker() {
 const pickList = list => list.map(e => `<div class="item" data-a="pick" data-id="${e.id}" style="cursor:pointer"><div class="sp"><b>${esc(e.name)}</b><div class="sub">${esc(e.g)}</div></div><span class="chip">+</span></div>`).join('') || '<div class="empty">Không tìm thấy.</div>';
 
 /* ---------- Theo dõi GPS, nhập GPX/TCX ---------- */
-const TKEY = 'fittrack-track-v1', TLIM = { run: { acc: 30, vmax: 7.5, min: 3 }, walk: { acc: 30, vmax: 3.5, min: 3 }, cycle: { acc: 40, vmax: 18, min: 5 } };
+const TKEY = 'mgh-track-v1', TLIM = { run: { acc: 30, vmax: 7.5, min: 3 }, walk: { acc: 30, vmax: 3.5, min: 3 }, cycle: { acc: 40, vmax: 18, min: 5 } };
 const hav = (a, b) => { const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lon - a.lon), x = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const fmtPace = m => { if (!isFinite(m) || m <= 0) return '--:--'; let mi = Math.floor(m), sc = Math.round((m - mi) * 60); if (sc === 60) { mi++; sc = 0; } return mi + ':' + String(sc).padStart(2, '0'); };
 const strideOf = type => (S.profile.height || 170) / 100 * (type === 'walk' ? 0.415 : type === 'run' ? 0.65 : 0);
 const stepsOf = c => c.steps || (c.km && strideOf(c.type) ? Math.round(c.km * 1000 / strideOf(c.type)) : 0);
 let TR = null, trWatch = null, wl = null, trSaveAt = 0, dimOn = false, lastTouch = Date.now(), holdT = null, IMP = [];
-const autoDim = () => { try { return localStorage.getItem('fittrack-dim') !== '0'; } catch (e) { return true; } };
+const autoDim = () => { try { return localStorage.getItem('mgh-dim') !== '0'; } catch (e) { return true; } };
 (function trkLoad() { try { const d = JSON.parse(localStorage.getItem(TKEY)); if (d && d.points && d.start) { TR = d; if (TR.status === 'tracking') TR.status = 'recovered'; } } catch (e) {} })();
 function trkSave(force) { if (!TR) return; const n = Date.now(); if (!force && n - trSaveAt < 5000) return; trSaveAt = n; TR.seen = n; try { localStorage.setItem(TKEY, JSON.stringify(TR)); } catch (e) {} }
 const trkClear = () => { TR = null; try { localStorage.removeItem(TKEY); } catch (e) {} };
@@ -1489,7 +1492,7 @@ const ytUrl = n => 'https://www.youtube.com/results?search_query=' + encodeURICo
 const vidBtns = ex => { const mine = (S.exVid || {})[ex.id]; return `<div class="row mt" style="gap:6px;flex-wrap:wrap"><a class="btn sm" href="${ytUrl(ex.name)}" target="_blank" rel="noopener">▶️ Xem video hướng dẫn</a>${mine ? `<a class="btn sm" href="${esc(mine)}" target="_blank" rel="noopener">🎬 Video của tôi</a>` : ''}<button class="btn sm" data-a="exVid" data-id="${esc(ex.id)}">${mine ? 'Đổi' : 'Gắn'} link video</button></div>`; };
 
 /* ---------- Chụp ảnh tính calo bằng AI (dùng khoá API của bạn) ---------- */
-const AIK = 'fittrack-ai-v1', AI_DEF = { gemini: 'gemini-2.5-flash', claude: 'claude-haiku-5-5' };
+const AIK = 'mgh-ai-v1', AI_DEF = { gemini: 'gemini-2.5-flash', claude: 'claude-haiku-5-5' };
 let AI = (() => { try { return { p: 'gemini', key: '', model: '', ...JSON.parse(localStorage.getItem(AIK)) }; } catch (e) { return { p: 'gemini', key: '', model: '' }; } })();
 const aiSave = () => { try { localStorage.setItem(AIK, JSON.stringify(AI)); } catch (e) {} };
 let scan = { img: null, res: null, busy: false, err: '', ref: 'none', note: '' };
@@ -1573,7 +1576,7 @@ function vScan() {
 /* ---------- Cộng đồng & thành tích ---------- */
 // Dữ liệu cộng đồng nằm ở khoá riêng, không nằm trong S: không xuất hiện trong bản sao lưu/đồng bộ dữ liệu sức khoẻ.
 // Chỉ các SỐ TỔNG HỢP (buổi tập, khối lượng tạ, bước, chuỗi ngày) + biệt danh mới được đẩy lên, và chỉ khi người dùng bật.
-const CKEY = 'fittrack-club-v1', CL_EMO = ['💪', '🔥', '🏃', '🦁', '🐯', '🐉', '🦅', '⚡', '🌟', '🐺', '🦊', '🐼'];
+const CKEY = 'mgh-club-v1', CL_EMO = ['💪', '🔥', '🏃', '🦁', '🐯', '🐉', '🦅', '⚡', '🌟', '🐺', '🦊', '🐼'];
 const CL_RULES = "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n\n    function num(v, mx) { return v is number && v >= 0 && v <= mx; }\n    function okStats(x, s, v, st, km) {\n      return x.keys().hasOnly(['s', 'v', 'st', 'km']) && num(x.s, s) && num(x.v, v) && num(x.st, st) && num(x.km, km);\n    }\n    function ok(d) {\n      return d.keys().hasOnly(['nick', 'emo', 'wk', 'mo', 'w', 'm', 'str', 'wstr', 'ts', 'sh'])\n        && d.nick is string && d.nick.size() >= 2 && d.nick.size() <= 20\n        && d.emo is string && d.emo.size() <= 8\n        && d.wk is string && d.wk.size() == 10 && d.mo is string && d.mo.size() == 7\n        && okStats(d.w, 28, 400000, 600000, 700)\n        && okStats(d.m, 120, 1600000, 2400000, 2800)\n        && num(d.str, 5000) && num(d.wstr, 600) && d.ts is number\n        && d.sh is list && d.sh.size() <= 4;\n    }\n\n    // Bảng xếp hạng công khai: chỉ người đã đăng nhập mới đọc được, chỉ ghi được hồ sơ của chính mình.\n    match /board/{u} {\n      allow read: if request.auth != null;\n      allow create, update: if request.auth != null && request.auth.uid == u && ok(request.resource.data);\n      allow delete: if request.auth != null && request.auth.uid == u;\n    }\n\n    // Nhóm riêng: biết mã nhóm mới vào được; chỉ thành viên mới đọc được danh sách.\n    match /groups/{c} {\n      allow get: if request.auth != null;\n      allow create: if request.auth != null && c.size() == 8\n        && request.resource.data.keys().hasOnly(['name', 'owner', 'ts'])\n        && request.resource.data.owner == request.auth.uid\n        && request.resource.data.name is string && request.resource.data.name.size() <= 30;\n      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;\n\n      match /m/{u} {\n        allow read: if request.auth != null\n          && exists(/databases/$(database)/documents/groups/$(c)/m/$(request.auth.uid));\n        allow create, update: if request.auth != null && request.auth.uid == u\n          && exists(/databases/$(database)/documents/groups/$(c)) && ok(request.resource.data);\n        allow delete: if request.auth != null && request.auth.uid == u;\n      }\n    }\n  }\n}\n";
 const clDef = () => ({ nick: '', emo: '💪', pub: false, sh: ['s', 'v', 'st', 'str'], groups: [], cfg: null, hint: false, last: 0 });
 let CL = clDef(); try { CL = { ...clDef(), ...JSON.parse(localStorage.getItem(CKEY) || '{}') }; } catch (e) { }
@@ -2526,7 +2529,7 @@ function onInput(e, committed) {
   else if (committed && k === 'ftime') { const f = foodOf(foodDay)[+el.dataset.i]; if (f && el.value) { f.t = el.value; save(); } }
   else if (k === 'beerq') { const q = el.value.trim(), all = foodPool().filter(f => f.beer), list = q ? all.filter(f => hitQ(f.n, q)) : all.slice(0, 12); $('#beer-list').innerHTML = subChips(list) || '<span class="sub">Không thấy loại này. Dùng mục Ghi tay bên dưới.</span>'; const m = $('#beer-more'); if (m) m.textContent = q ? `${list.length} kết quả` : `Gõ tên để tìm trong ${all.length} loại bia.`; }
   else if (committed && k === 'noSugar') { S.profile.noSugar = el.checked; save(); }
-  else if (committed && k === 'dimAuto') { try { localStorage.setItem('fittrack-dim', el.checked ? '1' : '0'); } catch (e) {} }
+  else if (committed && k === 'dimAuto') { try { localStorage.setItem('mgh-dim', el.checked ? '1' : '0'); } catch (e) {} }
   else if (committed && k === 'impck') { IMP[+el.dataset.i].on = el.checked; }
   else if (committed && k === 'imptype') { IMP[+el.dataset.i].type = el.value; }
   else if (committed && k === 'gpx') {
@@ -2578,7 +2581,7 @@ document.addEventListener('input', e => onInput(e, false));
 document.addEventListener('change', e => onInput(e, true));
 
 /* ---------- Đồng bộ qua GitHub Gist riêng tư ---------- */
-const SK = 'fittrack-sync-v1', GFILE = 'fittrack-data.json', GDESC = 'FitTrack VN sync';
+const SK = 'mgh-sync-v1', GFILE = 'fittrack-data.json', GDESC = 'FitTrack VN sync';
 const gdesc = () => (SY && SY.gname) || S.syncName || GDESC;
 let SY = (() => { try { return JSON.parse(localStorage.getItem(SK)) || {}; } catch (e) { return {}; } })();
 const saveSY = () => { try { localStorage.setItem(SK, JSON.stringify({ token: SY.token, gistId: SY.gistId, last: SY.last, gname: SY.gname })); } catch (e) {} };
@@ -2643,7 +2646,7 @@ function schedNotif() {
 }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ---------- Khoá ứng dụng (mật khẩu, vân tay) ---------- */
-const LKEY = 'fittrack-lock-v1';
+const LKEY = 'mgh-lock-v1';
 let LK = (() => { try { return JSON.parse(localStorage.getItem(LKEY)) || null; } catch (e) { return null; } })(), lkHidden = 0, lkFail = 0, lkUntil = 0;
 const lkSave = () => { try { if (LK) localStorage.setItem(LKEY, JSON.stringify(LK)); else localStorage.removeItem(LKEY); } catch (e) {} };
 const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
