@@ -1489,7 +1489,7 @@ function goutDoc(d) {
 
 /* ---------- Video hướng dẫn tập ---------- */
 const ytUrl = n => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(n + ' cách tập đúng kỹ thuật');
-const vidBtns = ex => { const mine = (S.exVid || {})[ex.id]; return `<div class="row mt" style="gap:6px;flex-wrap:wrap"><a class="btn sm" href="${ytUrl(ex.name)}" target="_blank" rel="noopener">▶️ Xem video hướng dẫn</a>${mine ? `<a class="btn sm" href="${esc(mine)}" target="_blank" rel="noopener">🎬 Video của tôi</a>` : ''}<button class="btn sm" data-a="exVid" data-id="${esc(ex.id)}">${mine ? 'Đổi' : 'Gắn'} link video</button></div>`; };
+const vidBtns = ex => { const mine = (S.exVid || {})[ex.id]; return `<div class="row mt" style="gap:6px;flex-wrap:wrap">${ex.vids ? ex.vids.map(v => `<a class="btn sm" href="${SPRING_VID}&t=${v[1]}s" target="_blank" rel="noopener">▶️ ${esc(v[0])} (${Math.floor(v[1] / 60)}:${String(v[1] % 60).padStart(2, '0')})</a>`).join('') : `<a class="btn sm" href="${ytUrl(ex.name)}" target="_blank" rel="noopener">▶️ Xem video hướng dẫn</a>`}${mine ? `<a class="btn sm" href="${esc(mine)}" target="_blank" rel="noopener">🎬 Video của tôi</a>` : ''}<button class="btn sm" data-a="exVid" data-id="${esc(ex.id)}">${mine ? 'Đổi' : 'Gắn'} link video</button></div>`; };
 
 /* ---------- Chụp ảnh tính calo bằng AI (dùng khoá API của bạn) ---------- */
 const AIK = 'mgh-ai-v1', AI_DEF = { gemini: 'gemini-2.5-flash', claude: 'claude-haiku-5-5' };
@@ -2131,7 +2131,7 @@ function vReport(key) {
 /* ---------- Thư viện bài ---------- */
 function vExercises() {
   const groups = {}; allEx().forEach(e => (groups[e.g] = groups[e.g] || []).push(e));
-  return `${head('Thư viện bài tập', '#/train')}${Object.entries(groups).map(([g, l]) => `<h2>${esc(g)}</h2><div class="card">${l.map(e => `<div class="item">${e.img ? `<img src="${e.img}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:10px" loading="lazy">` : ''}<div class="sp"><b>${esc(e.name)}</b><div class="sub">${esc(e.cue || '')}</div></div><a class="btn sm" href="${ytUrl(e.name)}" target="_blank" rel="noopener" aria-label="Xem video hướng dẫn">▶️</a><span class="chip">${e.min}–${e.max}</span></div>`).join('')}</div>`).join('')}
+  return `${head('Thư viện bài tập', '#/train')}${Object.entries(groups).map(([g, l]) => `<h2>${esc(g)}</h2><div class="card">${l.map(e => `<div class="item">${e.img ? `<img src="${e.img}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:10px" loading="lazy">` : ''}<div class="sp"><b>${esc(e.name)}</b><div class="sub">${esc(e.cue || '')}</div></div><a class="btn sm" href="${e.vids ? SPRING_VID + '&t=' + e.vids[0][1] + 's' : ytUrl(e.name)}" target="_blank" rel="noopener" aria-label="Xem video hướng dẫn">▶️</a><span class="chip">${e.min}–${e.max}</span></div>`).join('')}</div>`).join('')}
   <h2>Thêm bài riêng</h2><div class="card"><label>Tên bài</label><input id="x-n"><label>Nhóm cơ</label><input id="x-g" placeholder="vd Ngực"><label>Loại</label><select id="x-t"><option value="machine">Có tạ (kg)</option><option value="bw">Tạ cơ thể</option><option value="time">Tính giây</option></select><button class="btn pri block mt" data-a="addEx2">Thêm</button></div>`;
 }
 
