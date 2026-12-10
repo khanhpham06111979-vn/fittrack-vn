@@ -1,0 +1,118 @@
+/* Hỏi nhanh thời tiết bằng giọng nói và đọc câu trả lời (giọng nam trầm nếu máy có). Dùng WXP/wxFetch trong widgets.js. */
+const VCK = 'mgh-vc-v1';
+let VC = { pitch: 0.6, rate: 0.95, voice: '', speak: true };
+try { VC = { ...VC, ...JSON.parse(localStorage.getItem(VCK) || '{}') }; } catch (e) { }
+const vcSave = () => { try { localStorage.setItem(VCK, JSON.stringify(VC)); } catch (e) { } };
+const vcNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const VC_PLACES = [
+  ['dong nam bo', ['hcm'], 'Đông Nam Bộ'], ['tay nam bo', ['ct', 'cm'], 'Tây Nam Bộ'], ['mien tay', ['ct', 'cm'], 'miền Tây'], ['bac trung bo', ['vinh', 'hue'], 'Bắc Trung Bộ'], ['nam trung bo', ['dn', 'qn', 'nt'], 'Nam Trung Bộ'],
+  ['dong bang bac bo', ['hn', 'hp'], 'đồng bằng Bắc Bộ'], ['tay nguyen', ['bmt'], 'Tây Nguyên'], ['tay bac', ['dbp'], 'Tây Bắc'], ['dong bac', ['ls'], 'Đông Bắc'],
+  ['mien bac', ['dbp', 'ls', 'hn', 'hp'], 'miền Bắc'], ['bac bo', ['dbp', 'ls', 'hn', 'hp'], 'Bắc Bộ'], ['mien trung', ['vinh', 'hue', 'dn', 'qn', 'nt'], 'miền Trung'], ['trung bo', ['vinh', 'hue', 'dn', 'qn', 'nt'], 'Trung Bộ'],
+  ['mien nam', ['hcm', 'ct', 'cm'], 'miền Nam'], ['nam bo', ['hcm', 'ct', 'cm'], 'Nam Bộ'], ['ca nuoc', null, 'cả nước'], ['toan quoc', null, 'cả nước'], ['ca ba mien', null, 'cả nước'],
+  ['ha noi', ['hn']], ['hanoi', ['hn']], ['thu do', ['hn']], ['hai phong', ['hp']], ['dien bien', ['dbp']], ['lang son', ['ls']], ['vinh', ['vinh']], ['nghe an', ['vinh']], ['hue', ['hue']], ['thua thien', ['hue']],
+  ['da nang', ['dn']], ['quang nam', ['dn']], ['quy nhon', ['qn']], ['binh dinh', ['qn']], ['nha trang', ['nt']], ['khanh hoa', ['nt']], ['buon ma thuot', ['bmt']], ['dak lak', ['bmt']], ['dac lac', ['bmt']],
+  ['thanh pho ho chi minh', ['hcm']], ['ho chi minh', ['hcm']], ['sai gon', ['hcm']], ['saigon', ['hcm']], ['tp hcm', ['hcm']], ['tphcm', ['hcm']], ['hcm', ['hcm']], ['can tho', ['ct']], ['ca mau', ['cm']]
+].sort((a, b) => b[0].length - a[0].length);
+
+function vcParse(text) {
+  let t = ' ' + vcNorm(text) + ' ', out = { ids: null, label: '', day: 0, topic: '', here: false };
+  for (const p of VC_PLACES) if (t.includes(' ' + p[0] + ' ')) { out.ids = p[1] || WX_CITIES.map(c => c.id); out.label = p[2] || ''; t = t.replace(' ' + p[0] + ' ', ' '); break; }
+  if (/ ngay kia | ngay mot | hai ngay nua /.test(t)) out.day = 2; else if (/ ngay mai | mai /.test(t)) out.day = 1;
+  if (/ mua /.test(t)) out.topic = 'rain'; else if (/ nang | uv /.test(t)) out.topic = 'sun'; else if (/ tap | chay bo | di bo | ra ngoai /.test(t)) out.topic = 'train';
+  return out;
+}
+function vcDay(c, k) {
+  const w = (WXP.data || {})[c.id]; if (!w) return null; if (k === 0) return { cur: true, t: w.t, f: w.f, h: w.h, w: w.w, c: w.c, ...(w.d[0] || {}), day: w.day, raw: w };
+  const x = (w.d || [])[k]; return x ? { cur: false, ...x } : null;
+}
+const vcDeg = v => r0(v);
+function vcOne(c, k, topic) {
+  const x = vcDay(c, k); if (!x) return c.n + ': chưa có dữ liệu.';
+  const when = ['hôm nay', 'ngày mai', 'ngày kia'][k] || 'hôm nay', desc = WX_DESC(x.c).toLowerCase();
+  if (topic === 'rain') { const p = vcDeg(x.p); return `Khả năng mưa ở ${c.n} ${when} là ${p} phần trăm, ${x.p >= 60 ? 'nên mang ô hoặc áo mưa.' : x.p >= 30 ? 'có thể có mưa rào, nên mang theo áo mưa.' : 'ít khả năng có mưa.'}`; }
+  if (topic === 'sun') return `Chỉ số UV ở ${c.n} ${when} là ${vcDeg(x.uv)}, ${x.uv >= 8 ? 'rất cao, nên tránh nắng giữa trưa và che chắn kỹ.' : x.uv >= 6 ? 'cao, nên bôi kem chống nắng.' : 'ở mức vừa phải.'} Cao nhất ${vcDeg(x.hi)} độ.`;
+  if (k === 0) {
+    const adv = wxAdvice(x.raw), tail = topic === 'train' && adv ? ' ' + adv[1] : '';
+    return `${c.n} hiện ${vcDeg(x.t)} độ, ${desc}. Cảm giác như ${vcDeg(x.f)} độ. Độ ẩm ${vcDeg(x.h)} phần trăm, gió ${vcDeg(x.w)} ki-lô-mét một giờ. Hôm nay cao nhất ${vcDeg(x.hi)} độ, thấp nhất ${vcDeg(x.lo)} độ, khả năng mưa ${vcDeg(x.p)} phần trăm.${topic === 'train' ? tail : adv ? ' ' + adv[1] : ''}`;
+  }
+  return `${c.n} ${when}: ${desc}, từ ${vcDeg(x.lo)} đến ${vcDeg(x.hi)} độ, khả năng mưa ${vcDeg(x.p)} phần trăm, chỉ số UV ${vcDeg(x.uv)}.`;
+}
+function vcAnswer(text) {
+  const q = vcParse(text), D = WXP.data; if (!D) return 'Chưa tải được dữ liệu thời tiết. Hãy kiểm tra kết nối mạng rồi hỏi lại.';
+  const all = wxCities(); let ids = q.ids, note = '';
+  if (!ids) { ids = [WXP.city]; note = ''; }
+  const cs = ids.map(id => all.find(c => c.id === id)).filter(c => c && D[c.id]);
+  if (!cs.length) return 'Chưa có dữ liệu cho khu vực này.';
+  if (cs.length === 1) return note + vcOne(cs[0], q.day, q.topic);
+  const when = ['hôm nay', 'ngày mai', 'ngày kia'][q.day], rows = cs.map(c => { const x = vcDay(c, q.day); return x ? { c, x } : null; }).filter(Boolean);
+  const head = `Thời tiết ${q.label || 'các khu vực'} ${when}: `;
+  if (q.topic === 'rain') { const m = [...rows].sort((a, b) => b.x.p - a.x.p), top = m[0]; return head.replace('Thời tiết', 'Khả năng mưa').replace(': ', ': ') + rows.map(r => `${r.c.n} ${vcDeg(r.x.p)} phần trăm`).join(', ') + `. Mưa nhiều nhất ở ${top.c.n}.`; }
+  const body = rows.map(r => q.day === 0 ? `${r.c.n} ${vcDeg(r.x.t)} độ, ${WX_DESC(r.x.c).toLowerCase()}` : `${r.c.n} ${vcDeg(r.x.lo)} đến ${vcDeg(r.x.hi)} độ, ${WX_DESC(r.x.c).toLowerCase()}`).join('; ');
+  const wet = rows.filter(r => r.x.p >= 60).map(r => r.c.n);
+  return head + body + '.' + (wet.length ? ` Khả năng mưa cao ở ${wet.join(', ')}.` : ' Nhìn chung ít mưa.');
+}
+
+/* --- Đọc to --- */
+const vcSyn = () => window.speechSynthesis || null;
+function vcVoices() { const s = vcSyn(); return s ? s.getVoices().filter(v => /^vi/i.test(v.lang)) : []; }
+function vcPick() {
+  const vs = vcVoices(); if (!vs.length) return null; const mine = vs.find(v => v.name === VC.voice); if (mine) return mine;
+  const sc = v => (/nam|male|minh|duc|khoi|tuan|quan|hung|nguyen|man/i.test(v.name) ? 3 : 0) - (/hoai|my\b|linh|mai|lan|huong|female|woman|thu|ngoc/i.test(v.name) ? 3 : 0) + (/natural|online|neural/i.test(v.name) ? 1 : 0);
+  return [...vs].sort((a, b) => sc(b) - sc(a))[0];
+}
+function vcSay(text) {
+  const s = vcSyn(); if (!s || !VC.speak) return false; s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'vi-VN'; const v = vcPick(); if (v) u.voice = v; u.pitch = Math.max(0.1, Math.min(2, VC.pitch)); u.rate = Math.max(0.5, Math.min(1.5, VC.rate));
+  u.onend = u.onerror = () => { const b = document.getElementById('vc-stop'); if (b) b.hidden = true; }; s.speak(u); const b = document.getElementById('vc-stop'); if (b) b.hidden = false; return true;
+}
+let vcRec = null;
+function vcStopAll() { try { if (vcRec) { vcRec.onend = null; vcRec.abort(); } } catch (e) { } vcRec = null; try { const s = vcSyn(); if (s) s.cancel(); } catch (e) { } }
+const vcSet = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
+
+async function vcAsk(text) {
+  text = String(text || '').trim(); if (!text) return;
+  vcSet('vc-box', `<div class="sub">Bạn hỏi: “${esc(text)}”</div><div class="vc-ans sub">Đang lấy dữ liệu...</div>`);
+  if (!WXP.data || Date.now() - WXP.ts > 18e5) await wxFetch(true);
+  const ans = vcAnswer(text), spoke = vcSay(ans);
+  vcSet('vc-box', `<div class="sub">Bạn hỏi: “${esc(text)}”</div><div class="vc-ans">${esc(ans)}</div><div class="row mt" style="gap:8px"><button class="btn sm" data-a="vcReplay">🔊 Nghe lại</button><button class="btn sm" id="vc-stop" data-a="vcStopSay" ${spoke ? '' : 'hidden'}>⏹ Dừng</button></div>${!vcSyn() ? '<div class="sub mt">Thiết bị không hỗ trợ đọc to.</div>' : ''}`);
+  VCL = ans;
+}
+let VCL = '';
+
+const VA = {
+  vcOpen() {
+    const sr = window.SpeechRecognition || window.webkitSpeechRecognition, vs = vcVoices();
+    modal(`<h3>🎤 Hỏi nhanh thời tiết</h3>
+    <div class="sub" id="vc-st">${sr ? 'Bấm micro rồi nói, ví dụ: “Thời tiết miền Trung ngày mai thế nào?”' : 'Trình duyệt này chưa hỗ trợ nhận giọng nói. Hãy gõ câu hỏi ở ô bên dưới.'}</div>
+    ${sr ? '<button class="btn pri block mt" id="vc-mic" data-a="vcListen">🎤 Bấm để nói</button>' : ''}
+    <div class="row mt" style="gap:8px"><input id="vc-in" placeholder="Hoặc gõ: thời tiết Hà Nội" aria-label="Câu hỏi" style="flex:1"><button class="btn" data-a="vcSend">Hỏi</button></div>
+    <div class="days mt">${['Hà Nội', 'TP.HCM', 'Miền Trung ngày mai', 'Tây Nguyên có mưa không', 'Cả nước'].map(q => `<button class="btn sm" data-a="vcQ" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div id="vc-box" class="mt"></div>
+    <details class="mt"><summary class="sub" style="cursor:pointer">Giọng đọc</summary><label style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" style="width:auto" data-vc="speak" ${VC.speak ? 'checked' : ''}> Đọc to câu trả lời</label>
+      <label>Giọng${vs.length ? '' : ' (máy chưa có giọng tiếng Việt, sẽ dùng giọng mặc định)'}</label><select data-vc="voice"><option value="">Tự chọn giọng nam nếu có</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === VC.voice ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
+      <label>Độ trầm: <b id="vc-pv">${VC.pitch.toFixed(2)}</b> (thấp hơn là trầm hơn)</label><input type="range" min="0.3" max="1.2" step="0.05" value="${VC.pitch}" data-vc="pitch" style="width:100%">
+      <label>Tốc độ: <b id="vc-rv">${VC.rate.toFixed(2)}</b></label><input type="range" min="0.6" max="1.3" step="0.05" value="${VC.rate}" data-vc="rate" style="width:100%">
+      <button class="btn sm mt" data-a="vcTest">Nghe thử</button><div class="sub mt">Giọng nam hay nữ do hệ điều hành của máy quyết định. Nếu chỉ có giọng nữ, hạ độ trầm xuống sẽ nghe trầm hơn.</div></details>
+    <div class="sub mt">Khi nói, trình duyệt (Chrome, Edge, Safari) có thể gửi âm thanh tới máy chủ của hãng để nhận dạng. App không lưu âm thanh. Gõ câu hỏi thì không gửi gì.</div>
+    <button class="btn block mt" data-a="closeModal">Đóng</button>`);
+  },
+  vcSend() { const i = document.getElementById('vc-in'); if (i) vcAsk(i.value); },
+  vcQ(el) { const i = document.getElementById('vc-in'); if (i) i.value = el.dataset.q; vcAsk(el.dataset.q); },
+  vcReplay() { if (VCL) vcSay(VCL); }, vcStopSay() { const s = vcSyn(); if (s) s.cancel(); const b = document.getElementById('vc-stop'); if (b) b.hidden = true; },
+  vcTest() { vcSay('Xin chào, đây là giọng đọc thời tiết của My Gym Home.'); },
+  vcListen() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast('Trình duyệt chưa hỗ trợ nhận giọng nói');
+    if (vcRec) { try { vcRec.stop(); } catch (e) { } return; } try { const s = vcSyn(); if (s) s.cancel(); } catch (e) { }
+    const r = vcRec = new SR(); r.lang = 'vi-VN'; r.interimResults = true; r.maxAlternatives = 1; let fin = '', got = false;
+    const btn = document.getElementById('vc-mic'); if (btn) btn.textContent = '🔴 Đang nghe... (bấm để dừng)'; vcSet('vc-st', 'Đang nghe, hãy nói...');
+    r.onresult = ev => { let tx = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { tx += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = tx; } got = true; const i = document.getElementById('vc-in'); if (i) i.value = fin || tx; };
+    r.onerror = ev => { const m = { 'not-allowed': 'Chưa được cho phép dùng micro. Hãy bật quyền micro cho trang này.', 'service-not-allowed': 'Trình duyệt chặn nhận giọng nói. Hãy gõ câu hỏi.', 'no-speech': 'Không nghe thấy giọng nói, hãy thử lại.', 'network': 'Nhận giọng nói cần có mạng.', 'audio-capture': 'Không tìm thấy micro.' }; vcSet('vc-st', m[ev.error] || 'Không nhận được giọng nói, hãy thử lại hoặc gõ câu hỏi.'); };
+    r.onend = () => { vcRec = null; const b = document.getElementById('vc-mic'); if (b) b.textContent = '🎤 Bấm để nói'; const i = document.getElementById('vc-in'); const t = fin || (i && got ? i.value : ''); if (t) { vcSet('vc-st', 'Đã nghe xong.'); vcAsk(t); } };
+    try { r.start(); } catch (e) { vcRec = null; vcSet('vc-st', 'Không bật được micro, hãy thử lại.'); }
+  }
+};
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'vc-in') { e.preventDefault(); vcAsk(e.target.value); } });
+document.addEventListener('change', e => { const el = e.target; if (!el.dataset || !el.dataset.vc) return; const k = el.dataset.vc; if (k === 'speak') VC.speak = el.checked; else if (k === 'voice') VC.voice = el.value; else VC[k] = +el.value; vcSave(); });
+document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.vc) return; if (el.dataset.vc === 'pitch') { VC.pitch = +el.value; vcSet('vc-pv', VC.pitch.toFixed(2)); } if (el.dataset.vc === 'rate') { VC.rate = +el.value; vcSet('vc-rv', VC.rate.toFixed(2)); } vcSave(); });
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-a="closeModal"]')) vcStopAll(); }, true);
+window.addEventListener('hashchange', vcStopAll);
+if (window.speechSynthesis) { try { speechSynthesis.getVoices(); } catch (e) { } }
