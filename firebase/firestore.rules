@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function num(v, mx) { return v is number && v >= 0 && v <= mx; }
+    function okStats(x, s, v, st, km) {
+      return x.keys().hasOnly(['s', 'v', 'st', 'km']) && num(x.s, s) && num(x.v, v) && num(x.st, st) && num(x.km, km);
+    }
+    function ok(d) {
+      return d.keys().hasOnly(['nick', 'emo', 'wk', 'mo', 'w', 'm', 'str', 'wstr', 'ts', 'sh'])
+        && d.nick is string && d.nick.size() >= 2 && d.nick.size() <= 20
+        && d.emo is string && d.emo.size() <= 8
+        && d.wk is string && d.wk.size() == 10 && d.mo is string && d.mo.size() == 7
+        && okStats(d.w, 28, 400000, 600000, 700)
+        && okStats(d.m, 120, 1600000, 2400000, 2800)
+        && num(d.str, 5000) && num(d.wstr, 600) && d.ts is number
+        && d.sh is list && d.sh.size() <= 4;
+    }
+
+    // Bảng xếp hạng công khai: chỉ người đã đăng nhập mới đọc được, chỉ ghi được hồ sơ của chính mình.
+    match /board/{u} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == u && ok(request.resource.data);
+      allow delete: if request.auth != null && request.auth.uid == u;
+    }
+
+    // Nhóm riêng: biết mã nhóm mới vào được; chỉ thành viên mới đọc được danh sách.
+    match /groups/{c} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && c.size() == 8
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'ts'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 30;
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+
+      match /m/{u} {
+        allow read: if request.auth != null
+          && exists(/databases/$(database)/documents/groups/$(c)/m/$(request.auth.uid));
+        allow create, update: if request.auth != null && request.auth.uid == u
+          && exists(/databases/$(database)/documents/groups/$(c)) && ok(request.resource.data);
+        allow delete: if request.auth != null && request.auth.uid == u;
+      }
+    }
+  }
+}

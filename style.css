@@ -82,3 +82,4 @@ textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var
 #lock .lkbox{width:100%;max-width:360px;text-align:center}#lock .lkic{font-size:46px}#lock input{text-align:center;margin-top:12px}
 #lock .lkforgot{background:none;border:0;color:var(--mut);text-decoration:underline;margin-top:18px;font:inherit;font-size:13px}
 body.locked main,body.locked #nav,body.locked #restbar,body.locked #trkbar,body.locked #modal,body.locked #dim{visibility:hidden}
+.clt{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:14px;color:var(--ink);cursor:pointer}.clt input{width:22px;height:22px;flex:none;padding:0;accent-color:var(--acc)}.clt .sp{min-width:0}

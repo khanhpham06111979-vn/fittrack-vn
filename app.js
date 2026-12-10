@@ -129,7 +129,7 @@ const NAV = [['#/', 'Home', '🏠', 'Trang chủ'], ['#/train', 'train', '🏋�
 function drawNav(route) {
   $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', gout: 'profile', scan: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', gout: 'profile', club: 'profile', scan: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -156,7 +156,7 @@ function vHome() {
     <div class="row mt"><button class="btn" data-a="start" data-id="${nx.id}">Bắt đầu</button><a class="btn" href="#/train" style="background:transparent;color:var(--acc-ink);border:1px solid var(--acc-ink)">Chọn buổi khác</a></div></div>`;
   }
   return `<div class="sub">${hi}${p.name ? ', ' + esc(p.name) : ''}</div><h1>Hôm nay</h1>${top}
-  ${readyCard()}${programBanner()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}${trkQuick()}${goutHome()}
+  ${readyCard()}${programBanner()}${reportBanner()}${adaptBanner()}${sleepCard()}${nextCard()}${healthCard()}${todayCard()}${trkQuick()}${goutHome()}${clHome()}
   <h2>Tuần này</h2><div class="card"><div class="row"><div class="dots">${dots}</div><span class="sp"></span><b>${w.sessions}/${p.weeklyGoal} buổi tạ</b></div>
   <div class="sub mt">Chạy/cardio: ${round(w.km, 1)} km · ${Math.round(w.cardioMin)} phút · Chuỗi tuần đạt mục tiêu: ${weekStreak()} 🔥</div></div>
   <h2>Dinh dưỡng hôm nay</h2><a class="card" href="#/food" style="display:block"><div class="row"><b>${Math.round(ft.k)}</b><span class="sub">/ ${t.kcal} kcal</span><span class="sp"></span><b>${Math.round(ft.p)}</b><span class="sub">/ ${t.protein}g đạm</span></div>
@@ -1570,6 +1570,266 @@ function vScan() {
   return `${head('Chụp ảnh tính calo', '#/food')}${cap}${res}<div class="sub mt">Đây là ước tính từ ảnh, sai số thường khoảng 20 đến 30% hoặc hơn, nhất là nước chấm, dầu mỡ và phần bị che khuất. Hãy chỉnh khối lượng và kcal cho đúng thực tế. Purin chỉ để tham khảo, không phải kết quả xét nghiệm.</div><details class="mt"><summary class="sub">Cài đặt AI (nhà cung cấp, khoá, mô hình)</summary>${setup}</details>`;
 }
 
+/* ---------- Cộng đồng & thành tích ---------- */
+// Dữ liệu cộng đồng nằm ở khoá riêng, không nằm trong S: không xuất hiện trong bản sao lưu/đồng bộ dữ liệu sức khoẻ.
+// Chỉ các SỐ TỔNG HỢP (buổi tập, khối lượng tạ, bước, chuỗi ngày) + biệt danh mới được đẩy lên, và chỉ khi người dùng bật.
+const CKEY = 'fittrack-club-v1', CL_EMO = ['💪', '🔥', '🏃', '🦁', '🐯', '🐉', '🦅', '⚡', '🌟', '🐺', '🦊', '🐼'];
+const CL_RULES = "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n\n    function num(v, mx) { return v is number && v >= 0 && v <= mx; }\n    function okStats(x, s, v, st, km) {\n      return x.keys().hasOnly(['s', 'v', 'st', 'km']) && num(x.s, s) && num(x.v, v) && num(x.st, st) && num(x.km, km);\n    }\n    function ok(d) {\n      return d.keys().hasOnly(['nick', 'emo', 'wk', 'mo', 'w', 'm', 'str', 'wstr', 'ts', 'sh'])\n        && d.nick is string && d.nick.size() >= 2 && d.nick.size() <= 20\n        && d.emo is string && d.emo.size() <= 8\n        && d.wk is string && d.wk.size() == 10 && d.mo is string && d.mo.size() == 7\n        && okStats(d.w, 28, 400000, 600000, 700)\n        && okStats(d.m, 120, 1600000, 2400000, 2800)\n        && num(d.str, 5000) && num(d.wstr, 600) && d.ts is number\n        && d.sh is list && d.sh.size() <= 4;\n    }\n\n    // Bảng xếp hạng công khai: chỉ người đã đăng nhập mới đọc được, chỉ ghi được hồ sơ của chính mình.\n    match /board/{u} {\n      allow read: if request.auth != null;\n      allow create, update: if request.auth != null && request.auth.uid == u && ok(request.resource.data);\n      allow delete: if request.auth != null && request.auth.uid == u;\n    }\n\n    // Nhóm riêng: biết mã nhóm mới vào được; chỉ thành viên mới đọc được danh sách.\n    match /groups/{c} {\n      allow get: if request.auth != null;\n      allow create: if request.auth != null && c.size() == 8\n        && request.resource.data.keys().hasOnly(['name', 'owner', 'ts'])\n        && request.resource.data.owner == request.auth.uid\n        && request.resource.data.name is string && request.resource.data.name.size() <= 30;\n      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;\n\n      match /m/{u} {\n        allow read: if request.auth != null\n          && exists(/databases/$(database)/documents/groups/$(c)/m/$(request.auth.uid));\n        allow create, update: if request.auth != null && request.auth.uid == u\n          && exists(/databases/$(database)/documents/groups/$(c)) && ok(request.resource.data);\n        allow delete: if request.auth != null && request.auth.uid == u;\n      }\n    }\n  }\n}\n";
+const clDef = () => ({ nick: '', emo: '💪', pub: false, sh: ['s', 'v', 'st', 'str'], groups: [], cfg: null, hint: false, last: 0 });
+let CL = clDef(); try { CL = { ...clDef(), ...JSON.parse(localStorage.getItem(CKEY) || '{}') }; } catch (e) { }
+const clSave = () => { try { localStorage.setItem(CKEY, JSON.stringify(CL)); } catch (e) { } };
+const CLS = { user: null, ready: false, started: false, busy: '', err: '', mode: 'in', metric: 'v', per: 'w', scope: 'pub', rows: null, loading: false, f: { email: '', pw: '', cfg: '', gname: '', gcode: '' } };
+const clCfg = () => CL.cfg || window.CLUB_CFG || null;
+const clRe = () => { if (/^#\/club/.test(location.hash)) rerender(); };
+const CL_M = { s: ['Buổi tập', '🏋️'], v: ['Khối lượng tạ', '🏗️'], st: ['Bước chân', '👟'], str: ['Chuỗi ngày', '🔥'] };
+const clFmt = (m, v) => m === 'v' ? (v >= 1000 ? round(v / 1000, 1).toLocaleString('vi-VN') + ' tấn' : Math.round(v) + ' kg') : m === 'st' ? Math.round(v).toLocaleString('vi-VN') + ' bước' : m === 'str' ? v + ' ngày' : v + ' buổi';
+
+/* --- Thống kê (chỉ tính dữ liệu thật, bỏ dữ liệu demo) --- */
+const clSes = () => S.sessions.filter(x => !x.demo), clCar = () => S.cardio.filter(x => !x.demo);
+function clDays() { const s = new Set(); clSes().forEach(x => s.add(dk(x.date))); clCar().forEach(x => s.add(dk(x.date))); return s; }
+function clStreakNow(days) { const d = new Date(); d.setHours(12, 0, 0, 0); if (!days.has(dk(d.getTime()))) d.setDate(d.getDate() - 1); let n = 0; while (days.has(dk(d.getTime())) && n < 5000) { n++; d.setDate(d.getDate() - 1); } return n; }
+function clStreakBest(days) { let best = 0, run = 0, prev = null; for (const k of [...days].sort()) { const [y, m, d] = k.split('-').map(Number), t = new Date(y, m - 1, d, 12).getTime(); run = prev !== null && Math.round((t - prev) / DAY) === 1 ? run + 1 : 1; prev = t; if (run > best) best = run; } return best; }
+function clAgg(a, b) {
+  const ss = clSes().filter(s => s.date >= a && s.date < b), cs = clCar().filter(c => c.date >= a && c.date < b), ds = new Set();
+  ss.forEach(s => ds.add(dk(s.date))); cs.forEach(c => ds.add(dk(c.date)));
+  return { s: ss.length + cs.length, v: Math.round(ss.reduce((t, s) => t + (s.vol || 0), 0)), st: Math.round(cs.reduce((t, c) => t + stepsOf(c), 0)), km: round(cs.reduce((t, c) => t + (c.km || 0), 0), 1), d: ds.size };
+}
+function clStats() {
+  const now = new Date(), w0 = weekStart(now.getTime()), m0 = new Date(now.getFullYear(), now.getMonth(), 1).getTime(), m1 = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime(), days = clDays();
+  return { w: clAgg(w0, w0 + 7 * DAY), m: clAgg(m0, m1), tot: clAgg(0, Infinity), str: clStreakNow(days), best: clStreakBest(days), wstr: weekStreak(), wk: dk(w0), mo: dk(now.getTime()).slice(0, 7), w0 };
+}
+function clPayload(st) {
+  const g = k => CL.sh.includes(k), pick = x => ({ s: g('s') ? x.s : 0, v: g('v') ? x.v : 0, st: g('st') ? x.st : 0, km: g('st') ? x.km : 0 });
+  return { nick: CL.nick, emo: CL.emo, wk: st.wk, mo: st.mo, w: pick(st.w), m: pick(st.m), str: g('str') ? st.str : 0, wstr: g('str') ? st.wstr : 0, ts: Date.now(), sh: [...CL.sh] };
+}
+
+/* --- Huy hiệu và thử thách --- */
+const CL_B = [['s1', '🎯', 'Buổi tập đầu tiên', 's', 1], ['s10', '🥉', '10 buổi tập', 's', 10], ['s50', '🥈', '50 buổi tập', 's', 50], ['s100', '🥇', '100 buổi tập', 's', 100], ['s250', '🏅', '250 buổi tập', 's', 250], ['s500', '👑', '500 buổi tập', 's', 500],
+['v10', '🏋️', '10 tấn tạ tích luỹ', 'v', 1e4], ['v100', '💪', '100 tấn tạ', 'v', 1e5], ['v500', '🦍', '500 tấn tạ', 'v', 5e5], ['v1000', '🦣', '1.000 tấn tạ', 'v', 1e6],
+['k50', '🏃', '50 km', 'k', 50], ['k200', '🏃‍♂️', '200 km', 'k', 200], ['k500', '🚀', '500 km', 'k', 500], ['k1000', '🌏', '1.000 km', 'k', 1000],
+['p1', '👟', '100.000 bước', 'p', 1e5], ['p2', '👣', '1 triệu bước', 'p', 1e6],
+['d3', '🔥', 'Chuỗi 3 ngày', 'd', 3], ['d7', '🔥', 'Chuỗi 7 ngày', 'd', 7], ['d14', '⚡', 'Chuỗi 14 ngày', 'd', 14], ['d30', '🌟', 'Chuỗi 30 ngày', 'd', 30], ['d60', '💎', 'Chuỗi 60 ngày', 'd', 60], ['d100', '🏆', 'Chuỗi 100 ngày', 'd', 100],
+['w4', '📆', '4 tuần liền đạt mục tiêu', 'w', 4], ['w12', '📅', '12 tuần liền đạt mục tiêu', 'w', 12], ['w26', '🗓️', '26 tuần liền đạt mục tiêu', 'w', 26], ['w52', '🎖️', '52 tuần liền đạt mục tiêu', 'w', 52]];
+const clBv = (st, k) => ({ s: st.tot.s, v: st.tot.v, k: st.tot.km, p: st.tot.st, d: st.best, w: st.wstr })[k] || 0;
+const clBadges = st => CL_B.map(b => ({ id: b[0], ico: b[1], n: b[2], cur: clBv(st, b[3]), tar: b[4], ok: clBv(st, b[3]) >= b[4] }));
+const clChall = st => [['🏋️', '12 buổi tập trong tháng', st.m.s, 12, 'buổi'], ['📅', '20 ngày hoạt động trong tháng', st.m.d, 20, 'ngày'], ['🏗️', '50 tấn tạ trong tháng', st.m.v, 5e4, 'kg'], ['👟', '150.000 bước trong tháng', st.m.st, 15e4, 'bước']];
+
+/* --- Thẻ thành tích (ảnh PNG để chia sẻ) --- */
+function clCardCanvas(st, per) {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d'), ac = S.profile.accent || '#B7E21E', o = per === 'm' ? st.m : st.w;
+  const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0f1115'); g.addColorStop(1, '#1c2330'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+  x.fillStyle = ac; x.fillRect(0, 0, 1080, 16); x.textBaseline = 'alphabetic';
+  const T = (t, px, py, sz, col, w = 'bold', al = 'left') => { x.font = `${w} ${sz}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`; x.fillStyle = col; x.textAlign = al; x.fillText(t, px, py); };
+  const who = CL.nick || (S.profile.name || '').trim() || 'Thành viên FitTrack';
+  T('FITTRACK VN', 70, 120, 40, ac); T(`${CL.emo} ${who}`.slice(0, 26), 70, 230, 76, '#ffffff');
+  const lbl = per === 'm' ? 'Tháng ' + st.mo.slice(5) + '/' + st.mo.slice(0, 4) : 'Tuần ' + fmtD(st.w0) + ' – ' + fmtD(st.w0 + 6 * DAY); T(lbl, 70, 300, 44, '#9aa6b8', 'normal');
+  const tile = (i, ico, val, lab) => { const px = 70 + (i % 2) * 480, py = 370 + Math.floor(i / 2) * 330; x.fillStyle = '#ffffff12'; x.beginPath(); x.roundRect(px, py, 460, 300, 36); x.fill(); T(ico, px + 40, py + 100, 64, '#fff', 'normal'); T(String(val), px + 40, py + 210, 78, ac); T(lab, px + 40, py + 262, 34, '#9aa6b8', 'normal'); };
+  tile(0, '🏋️', o.s, 'buổi tập'); tile(1, '🏗️', o.v >= 1000 ? round(o.v / 1000, 1).toLocaleString('vi-VN') + ' tấn' : o.v + ' kg', 'khối lượng tạ');
+  tile(2, '👟', o.st.toLocaleString('vi-VN'), 'bước chân'); tile(3, '🔥', st.str + ' ngày', 'chuỗi ngày liên tiếp');
+  const nb = clBadges(st).filter(b => b.ok).length; T(`🏅 ${nb} huy hiệu · ${st.tot.s} buổi tập tổng cộng`, 70, 1100, 40, '#ffffff', 'normal');
+  const top = clBadges(st).filter(b => b.ok).slice(-8).map(b => b.ico).join(' '); if (top) T(top, 70, 1180, 56, '#fff', 'normal');
+  T('Tập luyện mỗi ngày, tiến bộ mỗi tuần', 70, 1280, 34, '#9aa6b8', 'normal'); return c;
+}
+async function clShareImg(per) {
+  const c = clCardCanvas(clStats(), per), blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) return toast('Không tạo được ảnh');
+  const f = new File([blob], 'fittrack-thanh-tich.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Thành tích FitTrack VN' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Đã tải ảnh về máy');
+}
+
+/* --- Lớp kết nối Firebase (tải SDK khi cần; có thể thay bằng bản giả khi kiểm thử) --- */
+const clReal = {
+  async load() {
+    if (this.m) return this.m; const cfg = clCfg(); if (!cfg || !cfg.apiKey || !cfg.projectId) throw { code: 'club/no-config' };
+    const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    const [a, u, f] = await Promise.all([import(B + 'firebase-app.js'), import(B + 'firebase-auth.js'), import(B + 'firebase-firestore.js')]);
+    const app = a.initializeApp(cfg); this.m = { u, f, auth: u.getAuth(app), db: f.getFirestore(app) }; return this.m;
+  },
+  async watch(cb) { const m = await this.load(); m.u.onAuthStateChanged(m.auth, x => cb(x ? { uid: x.uid, email: x.email || '', name: x.displayName || '' } : null)); },
+  async google() { const m = await this.load(), p = new m.u.GoogleAuthProvider(); try { await m.u.signInWithPopup(m.auth, p); } catch (e) { if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') await m.u.signInWithRedirect(m.auth, p); else throw e; } },
+  async up(e, p) { const m = await this.load(); await m.u.createUserWithEmailAndPassword(m.auth, e, p); },
+  async inn(e, p) { const m = await this.load(); await m.u.signInWithEmailAndPassword(m.auth, e, p); },
+  async reset(e) { const m = await this.load(); await m.u.sendPasswordResetEmail(m.auth, e); },
+  async out() { const m = await this.load(); await m.u.signOut(m.auth); },
+  async delUser() { const m = await this.load(); await m.u.deleteUser(m.auth.currentUser); },
+  async put(path, d) { const m = await this.load(); await m.f.setDoc(m.f.doc(m.db, ...path.split('/')), d); },
+  async get(path) { const m = await this.load(), s = await m.f.getDoc(m.f.doc(m.db, ...path.split('/'))); return s.exists() ? s.data() : null; },
+  async del(path) { const m = await this.load(); await m.f.deleteDoc(m.f.doc(m.db, ...path.split('/'))); },
+  async list(path, eq) { const m = await this.load(), c = m.f.collection(m.db, ...path.split('/')), q = eq ? m.f.query(c, m.f.where(eq[0], '==', eq[1]), m.f.limit(200)) : m.f.query(c, m.f.limit(200)), s = await m.f.getDocs(q); return s.docs.map(d => ({ id: d.id, ...d.data() })); }
+};
+const cloud = () => window.__CLOUD || clReal;
+function clErr(e) {
+  const c = (e && e.code) || '', M = {
+    'club/no-config': 'Chưa có cấu hình Firebase. Dán cấu hình ở phần Thiết lập.', 'auth/invalid-credential': 'Sai email hoặc mật khẩu.', 'auth/wrong-password': 'Sai email hoặc mật khẩu.', 'auth/user-not-found': 'Sai email hoặc mật khẩu.',
+    'auth/email-already-in-use': 'Email này đã đăng ký. Hãy chuyển sang Đăng nhập.', 'auth/weak-password': 'Mật khẩu cần ít nhất 6 ký tự.', 'auth/invalid-email': 'Email không hợp lệ.', 'auth/missing-password': 'Nhập mật khẩu.',
+    'auth/network-request-failed': 'Không có mạng hoặc mạng yếu. Thử lại sau.', 'auth/too-many-requests': 'Thử quá nhiều lần. Đợi vài phút rồi thử lại.', 'auth/popup-closed-by-user': 'Đã đóng cửa sổ đăng nhập.', 'auth/cancelled-popup-request': 'Đã đóng cửa sổ đăng nhập.',
+    'auth/unauthorized-domain': 'Tên miền ' + location.hostname + ' chưa được thêm vào Authentication → Settings → Authorized domains.', 'auth/operation-not-allowed': 'Chưa bật phương thức đăng nhập này trong Firebase (Authentication → Sign-in method).',
+    'auth/requires-recent-login': 'Cần đăng nhập lại rồi mới xoá được tài khoản. Đăng xuất, đăng nhập lại và thử lần nữa.', 'permission-denied': 'Firebase từ chối (chưa dán Rules hoặc dữ liệu không hợp lệ). Kiểm tra bước 3 phần Thiết lập.', 'unavailable': 'Máy chủ không phản hồi. Thử lại sau.'
+  };
+  return M[c] || (c ? 'Lỗi: ' + c : e && e.message && /import|fetch|module|network/i.test(e.message) ? 'Không tải được thư viện Firebase. Cần có mạng.' : 'Có lỗi: ' + ((e && e.message) || 'không rõ'));
+}
+async function clDo(tag, fn) { CLS.busy = tag; CLS.err = ''; clRe(); try { await fn(); } catch (e) { CLS.err = clErr(e); } CLS.busy = ''; clRe(); }
+const clNickOk = () => /^[\p{L}\p{N} ._-]{2,20}$/u.test(CL.nick || '');
+
+async function clStart() {
+  if (CLS.started || !clCfg()) return; CLS.started = true;
+  try { await cloud().watch(u => { CLS.user = u; CLS.ready = true; if (u) { CL.hint = true; clSave(); clPush(); if (!CLS.rows) clLoad(); } clRe(); }); }
+  catch (e) { CLS.started = false; CLS.ready = true; CLS.err = clErr(e); clRe(); }
+}
+async function clPush(force) {
+  if (!CLS.user || !clNickOk() || (!CL.pub && !CL.groups.length)) return; if (!force && Date.now() - CL.last < 6e5) return;
+  const p = clPayload(clStats()), id = CLS.user.uid; CL.last = Date.now(); clSave();
+  try { if (CL.pub) await cloud().put('board/' + id, p); for (const g of CL.groups) await cloud().put(`groups/${g.c}/m/${id}`, p); } catch (e) { CL.last = 0; CLS.err = clErr(e); clRe(); }
+}
+async function clLoad() {
+  if (!CLS.user) return; CLS.loading = true; CLS.err = ''; clRe(); const st = clStats();
+  try { CLS.rows = CLS.scope === 'pub' ? await cloud().list('board', CLS.per === 'm' || CLS.metric === 'str' ? ['mo', st.mo] : ['wk', st.wk]) : await cloud().list(`groups/${CLS.scope}/m`); }
+  catch (e) { CLS.err = clErr(e); CLS.rows = null; }
+  CLS.loading = false; clRe();
+}
+function clVal(r, m, per, st) {
+  if (!(r.sh || []).includes(m)) return null;
+  if (m === 'str') { const y = new Date(); y.setHours(0, 0, 0, 0); y.setDate(y.getDate() - 1); return (r.ts || 0) >= y.getTime() ? (r.str || 0) : 0; }
+  const cur = per === 'm' ? r.mo === st.mo : r.wk === st.wk; if (!cur) return 0; const o = (per === 'm' ? r.m : r.w) || {}; return o[m] || 0;
+}
+const clCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = new Uint32Array(8); crypto.getRandomValues(b); return [...b].map(n => a[n % a.length]).join(''); };
+
+/* --- Giao diện --- */
+function clMine(st) {
+  const row = (t, o) => `<div class="sub mt"><b>${t}</b></div><div class="grid2" style="margin-top:6px"><div class="stat"><b>${o.s}</b><span>🏋️ buổi tập</span></div><div class="stat"><b>${clFmt('v', o.v)}</b><span>🏗️ khối lượng tạ</span></div><div class="stat"><b>${o.st.toLocaleString('vi-VN')}</b><span>👟 bước (từ cardio)</span></div><div class="stat"><b>${o.d}</b><span>📅 ngày hoạt động</span></div></div>`;
+  return `<div class="card"><div class="row"><b class="sp">🔥 Chuỗi hiện tại: ${st.str} ngày</b><span class="chip">Kỷ lục ${st.best}</span></div>${row('Tuần này', st.w)}${row('Tháng này', st.m)}
+  <div class="grid2 mt"><button class="btn pri" data-a="clShow" data-p="w">📤 Thẻ tuần</button><button class="btn" data-a="clShow" data-p="m">📤 Thẻ tháng</button></div><div class="sub mt">Thẻ là ảnh chỉ có số tổng hợp, để đăng Zalo/Facebook. Không có dữ liệu sức khoẻ.</div></div>`;
+}
+function clChBar(cur, tar) { const p = Math.min(100, Math.round(cur / tar * 100)); return `<div class="bar"><i style="width:${p}%"></i></div>`; }
+function clChCard(st) {
+  return `<h2>Thử thách tháng ${st.mo.slice(5)}</h2><div class="card">${clChall(st).map(c => { const ok = c[2] >= c[3]; return `<div style="margin:8px 0"><div class="row"><b class="sp">${ok ? '🏆' : c[0]} ${c[1]}</b><span class="sub">${ok ? 'Hoàn thành' : Math.round(c[2]).toLocaleString('vi-VN') + '/' + c[3].toLocaleString('vi-VN')}</span></div>${clChBar(c[2], c[3])}</div>`; }).join('')}</div>`;
+}
+function clBadgeCard(st) {
+  const L = clBadges(st), got = L.filter(b => b.ok), next = L.filter(b => !b.ok).sort((a, b) => b.cur / b.tar - a.cur / a.tar).slice(0, 3);
+  return `<h2>Huy hiệu (${got.length}/${L.length})</h2><div class="card"><div style="display:flex;flex-wrap:wrap;gap:6px">${L.map(b => `<span class="chip" title="${esc(b.n)}" style="${b.ok ? '' : 'opacity:.35;filter:grayscale(1)'}">${b.ico} ${esc(b.n)}</span>`).join('')}</div>
+  ${next.length ? `<div class="sub mt"><b>Sắp đạt</b></div>${next.map(b => `<div style="margin:6px 0"><div class="row"><span class="sp">${b.ico} ${esc(b.n)}</span><span class="sub">${Math.round(b.cur).toLocaleString('vi-VN')}/${b.tar.toLocaleString('vi-VN')}</span></div>${clChBar(b.cur, b.tar)}</div>`).join('')}` : ''}</div>`;
+}
+function clSetup() {
+  const dom = location.hostname;
+  return `<h2>Thiết lập cộng đồng (làm một lần)</h2><div class="card"><div class="sub">Cần một dự án Firebase miễn phí. Khoảng 10 phút:</div>
+  <ol class="sub" style="padding-left:18px;line-height:1.6"><li>Vào <b>console.firebase.google.com</b> → <b>Add project</b> → đặt tên → tắt Google Analytics → Create.</li>
+  <li><b>Build → Authentication → Get started</b> → bật <b>Google</b> và <b>Email/Password</b>. Rồi <b>Settings → Authorized domains → Add domain</b>: <b>${esc(dom)}</b></li>
+  <li><b>Build → Firestore Database → Create database</b> → chọn vị trí <b>asia-southeast1 (Singapore)</b> → Production mode. Mở tab <b>Rules</b>, xoá hết, dán đoạn Rules bên dưới → <b>Publish</b>.</li>
+  <li><b>Project settings (bánh răng) → Your apps → biểu tượng &lt;/&gt; (Web)</b> → đặt tên → Register. Sao chép khối <b>firebaseConfig</b> và dán vào ô dưới.</li></ol>
+  <button class="btn block" data-a="clCopyRules">📋 Sao chép Rules (bước 3)</button>
+  <label class="mt">Dán firebaseConfig</label><textarea id="cl-cfg" rows="6" data-in="clf" data-f="cfg" placeholder='const firebaseConfig = {&#10;  apiKey: "...",&#10;  authDomain: "...",&#10;  projectId: "...",&#10;  appId: "..."&#10;};'>${esc(CLS.f.cfg)}</textarea>
+  <button class="btn pri block mt" data-a="clSaveCfg">💾 Lưu cấu hình</button>
+  <div class="sub mt">Khoá trong firebaseConfig không phải mật khẩu và được phép công khai. Bảo mật nằm ở Rules (bước 3). Nếu anh gửi cấu hình cho tôi, tôi có thể gắn vào app để cả nhà không phải dán lại.</div></div>`;
+}
+function clAuth() {
+  const up = CLS.mode === 'up', b = CLS.busy;
+  return `<h2>Tài khoản</h2><div class="card"><button class="btn pri block" data-a="clGoogle" ${b ? 'disabled' : ''}>${b === 'g' ? '⏳ Đang mở Google...' : '🔐 Tiếp tục với Google'}</button>
+  <div class="sub mt" style="text-align:center">hoặc dùng email</div><div class="tabs"><button class="btn sm ${up ? '' : 'on'}" data-a="clMode" data-v="in">Đăng nhập</button><button class="btn sm ${up ? 'on' : ''}" data-a="clMode" data-v="up">Đăng ký</button></div>
+  <label>Email</label><input type="email" autocomplete="email" data-in="clf" data-f="email" value="${esc(CLS.f.email)}"><label>Mật khẩu${up ? ' (ít nhất 6 ký tự)' : ''}</label><input type="password" autocomplete="${up ? 'new-password' : 'current-password'}" data-in="clf" data-f="pw" value="${esc(CLS.f.pw)}">
+  <button class="btn block mt" data-a="clEmail" ${b ? 'disabled' : ''}>${b === 'e' ? '⏳ Đang xử lý...' : up ? 'Tạo tài khoản' : 'Đăng nhập'}</button>${up ? '' : '<button class="btn sm block mt" data-a="clReset">Quên mật khẩu? Gửi email đặt lại</button>'}
+  <div class="sub mt">Chỉ cần tài khoản khi muốn lên bảng xếp hạng hoặc vào nhóm. Dùng app và xem huy hiệu không cần tài khoản.</div></div>`;
+}
+function clProfile() {
+  const u = CLS.user, sh = k => CL.sh.includes(k), tg = (f, on, t) => `<label class="clt"><input type="checkbox" data-in="clf" data-f="${f}" ${on ? 'checked' : ''}><span class="sp">${t}</span></label>`;
+  return `<div class="card"><div class="row"><b class="sp">👤 ${esc(u.name || u.email || 'Đã đăng nhập')}</b><button class="btn sm" data-a="clOut">Đăng xuất</button></div><div class="sub">${esc(u.email)}</div>
+  <label class="mt">Biệt danh hiển thị (2–20 ký tự)</label><input data-in="clf" data-f="nick" maxlength="20" value="${esc(CL.nick)}" placeholder="Ví dụ: Khanh Gym">
+  <div class="tabs mt">${CL_EMO.map(e => `<button class="btn sm ${CL.emo === e ? 'on' : ''}" data-a="clEmo" data-e="${e}">${e}</button>`).join('')}</div>
+  <div class="sub mt"><b>Số liệu được chia sẻ</b> (tắt mục nào thì mục đó hiện "–")</div>${tg('sh:s', sh('s'), '🏋️ Số buổi tập')}${tg('sh:v', sh('v'), '🏗️ Khối lượng tạ')}${tg('sh:st', sh('st'), '👟 Bước chân và km')}${tg('sh:str', sh('str'), '🔥 Chuỗi ngày')}
+  ${tg('pub', CL.pub, '🌍 <b>Lên bảng xếp hạng công khai</b> (mọi người dùng app đều thấy biệt danh và số liệu trên)')}
+  <button class="btn block mt" data-a="clSync">🔄 Đồng bộ số liệu ngay</button></div>`;
+}
+function clRows(st) {
+  const m = CLS.metric, per = m === 'str' ? 'w' : CLS.per; let rows = (CLS.rows || []).map(r => ({ r, v: clVal(r, m, per, st) }));
+  rows.sort((a, b) => (b.v === null ? -1 : b.v) - (a.v === null ? -1 : a.v)); const me = CLS.user && CLS.user.uid;
+  if (!rows.length) return '<div class="empty">Chưa có ai trong bảng này. Hãy bật chia sẻ và đồng bộ để là người đầu tiên.</div>';
+  return rows.slice(0, 50).map((x, i) => { const top = x.v > 0 && i < 3, medal = x.v > 0 ? ['🥇', '🥈', '🥉'][i] || (i + 1) + '.' : '–';
+    return `<div class="item" style="${x.r.id === me ? 'background:var(--acc-soft)' : ''}"><div class="row"><b style="min-width:30px">${medal}</b><span class="sp"><b>${esc(x.r.emo || '')} ${esc(x.r.nick || 'Ẩn danh')}</b>${x.r.id === me ? ' <span class="chip">Bạn</span>' : ''}${i === 0 && x.v > 0 ? ' 🏆' : ''}</span><b style="margin-left:auto">${x.v === null ? '–' : clFmt(m, x.v)}</b></div></div>`; }).join('');
+}
+function clBoards(st) {
+  const m = CLS.metric, sc = CLS.scope, g = CL.groups.find(x => x.c === sc);
+  return `<h2>Bảng xếp hạng</h2><div class="card"><div class="tabs"><button class="btn sm ${sc === 'pub' ? 'on' : ''}" data-a="clScope" data-c="pub">🌍 Công khai</button>${CL.groups.map(x => `<button class="btn sm ${sc === x.c ? 'on' : ''}" data-a="clScope" data-c="${x.c}">👥 ${esc(x.n)}</button>`).join('')}</div>
+  <div class="tabs">${Object.keys(CL_M).map(k => `<button class="btn sm ${m === k ? 'on' : ''}" data-a="clMetric" data-k="${k}">${CL_M[k][1]} ${CL_M[k][0]}</button>`).join('')}</div>
+  ${m === 'str' ? '<div class="sub">Chuỗi ngày tập liên tiếp tính đến hôm nay.</div>' : `<div class="tabs"><button class="btn sm ${CLS.per === 'w' ? 'on' : ''}" data-a="clPer" data-v="w">Tuần này</button><button class="btn sm ${CLS.per === 'm' ? 'on' : ''}" data-a="clPer" data-v="m">Tháng này</button></div>`}
+  ${g ? `<div class="row sub"><span class="sp">Mã nhóm: <b>${g.c}</b></span><button class="btn sm" data-a="clCopy" data-c="${g.c}">📋 Chép link mời</button></div>` : ''}
+  ${CLS.loading ? '<div class="empty">⏳ Đang tải...</div>' : CLS.rows ? clRows(st) : '<div class="empty">Chưa tải được bảng. Bấm Làm mới.</div>'}
+  <button class="btn sm block mt" data-a="clRefresh">🔄 Làm mới</button><div class="sub mt">Số liệu do người dùng tự ghi nên chỉ mang tính vui, thi đua. App giới hạn mức tối đa mỗi tuần/tháng để tránh số ảo quá lố.</div></div>`;
+}
+function clGroups() {
+  const pre = CLS.f.gcode ? `<div class="hint">Anh được mời vào nhóm <b>${esc(CLS.f.gcode)}</b>. Bấm "Tham gia" để vào.</div>` : '';
+  return `<h2>Nhóm riêng (gia đình, bạn tập)</h2><div class="card">${CL.groups.length ? CL.groups.map(x => `<div class="row" style="margin:6px 0"><span class="sp">👥 <b>${esc(x.n)}</b> <span class="sub">(${x.c})</span></span><button class="btn sm" data-a="clLeave" data-c="${x.c}">Rời nhóm</button></div>`).join('') : '<div class="sub">Chưa vào nhóm nào.</div>'}
+  <label class="mt">Tạo nhóm mới</label><div class="row"><input class="sp" data-in="clf" data-f="gname" maxlength="30" placeholder="Tên nhóm" value="${esc(CLS.f.gname)}"><button class="btn" data-a="clNewG">Tạo</button></div>
+  ${pre}<label class="mt">Vào nhóm bằng mã (8 ký tự)</label><div class="row"><input class="sp" data-in="clf" data-f="gcode" maxlength="8" autocapitalize="characters" placeholder="ABCD2345" value="${esc(CLS.f.gcode)}"><button class="btn" data-a="clJoinG">Tham gia</button></div>
+  <div class="sub mt">Nhóm riêng: chỉ thành viên mới xem được số liệu của nhau, người ngoài nhóm không thấy. Ai có mã đều vào được, nên chỉ gửi cho người anh tin.</div></div>`;
+}
+function clDanger() { return `<h2>Quyền riêng tư</h2><div class="card"><div class="sub">Cộng đồng chỉ nhận: biệt danh, biểu tượng và các số tổng hợp anh bật ở trên. Không bao giờ gửi nhật ký ăn uống, cân nặng, xét nghiệm, thuốc, rượu bia, ảnh.</div><button class="btn block mt" data-a="clUnpub">Gỡ khỏi bảng công khai</button><button class="btn block mt" style="color:var(--bad)" data-a="clDelAll">🗑️ Xoá tài khoản và toàn bộ dữ liệu cộng đồng</button></div>`; }
+function vClub(param) {
+  const st = clStats(), cfg = clCfg();
+  if (param && /^[A-Za-z0-9]{8}$/.test(param) && !CLS.f.gcode && !CL.groups.some(g => g.c === param.toUpperCase())) CLS.f.gcode = param.toUpperCase();
+  let h = head('🏆 Cộng đồng & thành tích', '#/profile') + clMine(st) + clChCard(st) + clBadgeCard(st);
+  if (!cfg) return h + clSetup();
+  clStart();
+  if (CLS.err && !CLS.user) h += `<div class="ins warn"><b>${esc(CLS.err)}</b></div>`;
+  if (!CLS.ready) return h + '<div class="empty">⏳ Đang kết nối cộng đồng...</div>';
+  if (!CLS.user) return h + clAuth();
+  if (CLS.err) h += `<div class="ins warn"><b>${esc(CLS.err)}</b></div>`;
+  return h + clProfile() + clBoards(st) + clGroups() + clDanger() + `<div class="card"><button class="btn sm block" data-a="clSetupShow">⚙️ Xem lại hướng dẫn thiết lập</button></div>${CLS.showSetup ? clSetup() : ''}`;
+}
+function clHome() {
+  const st = clStats(); if (!st.tot.s) return '';
+  return `<a class="card" href="#/club" style="display:block;text-decoration:none;color:inherit"><div class="row"><b class="sp">🏆 Thành tích & cộng đồng</b><span class="chip">🔥 ${st.str} ngày</span></div><div class="sub">Tuần này: ${st.w.s} buổi · ${clFmt('v', st.w.v)}${st.w.st ? ' · ' + st.w.st.toLocaleString('vi-VN') + ' bước' : ''}</div></a>`;
+}
+function clParseCfg(t) {
+  const o = {}; String(t || '').replace(/["']?(\w+)["']?\s*:\s*["']([^"']*)["']/g, (_, k, v) => { o[k] = v.trim(); });
+  return o.apiKey && o.projectId && o.appId ? { apiKey: o.apiKey, authDomain: o.authDomain || o.projectId + '.firebaseapp.com', projectId: o.projectId, appId: o.appId, ...(o.storageBucket ? { storageBucket: o.storageBucket } : {}), ...(o.messagingSenderId ? { messagingSenderId: o.messagingSenderId } : {}) } : null;
+}
+function clInput(el, committed) {
+  const f = el.dataset.f; if (f in CLS.f) { CLS.f[f] = el.value; return; } if (!committed) return;
+  if (f === 'nick') { const v = el.value.trim().replace(/\s+/g, ' '); if (v && !/^[\p{L}\p{N} ._-]{2,20}$/u.test(v)) { toast('Biệt danh 2–20 ký tự: chữ, số, dấu cách, . _ -'); el.value = CL.nick; return; } CL.nick = v; clSave(); clPush(true); toast('Đã lưu biệt danh'); }
+  else if (f === 'pub') clPubSet(el.checked, el);
+  else if (f.startsWith('sh:')) { const k = f.slice(3); CL.sh = el.checked ? [...new Set([...CL.sh, k])] : CL.sh.filter(x => x !== k); clSave(); clPush(true); }
+}
+async function clPubSet(on, el) {
+  if (on && !clNickOk()) { if (el) el.checked = false; return toast('Nhập biệt danh (2–20 ký tự) trước'); }
+  CL.pub = on; clSave();
+  if (on) { await clPush(true); toast('Đã lên bảng công khai'); } else if (CLS.user) { try { await cloud().del('board/' + CLS.user.uid); toast('Đã gỡ khỏi bảng công khai'); } catch (e) { CLS.err = clErr(e); } }
+  clLoad();
+}
+const CA = {
+  clShow(el) { const p = el.dataset.p, c = clCardCanvas(clStats(), p); modal(`<h3>Thẻ thành tích</h3><img alt="Thẻ thành tích" style="width:100%;border-radius:14px" src="${c.toDataURL('image/png')}"><button class="btn pri block mt" data-a="clShare" data-p="${p}">📤 Chia sẻ / tải ảnh</button><button class="btn block mt" data-a="closeModal">Đóng</button>`); },
+  clShare(el) { clShareImg(el.dataset.p); },
+  clMode(el) { CLS.mode = el.dataset.v; CLS.err = ''; rerender(); },
+  clGoogle() { clDo('g', () => cloud().google()); },
+  clEmail() { const e = CLS.f.email.trim(), p = CLS.f.pw; if (!e || !p) return toast('Nhập email và mật khẩu'); clDo('e', () => CLS.mode === 'up' ? cloud().up(e, p) : cloud().inn(e, p)); },
+  async clReset() { const e = CLS.f.email.trim(); if (!e) return toast('Nhập email ở trên trước'); try { await cloud().reset(e); toast('Đã gửi email đặt lại mật khẩu (xem cả thư rác)'); } catch (x) { CLS.err = clErr(x); rerender(); } },
+  async clOut() { try { await cloud().out(); CLS.rows = null; CL.hint = false; clSave(); toast('Đã đăng xuất'); } catch (e) { CLS.err = clErr(e); } rerender(); },
+  clEmo(el) { CL.emo = el.dataset.e; clSave(); clPush(true); rerender(); },
+  async clSync() { if (!clNickOk()) return toast('Nhập biệt danh trước'); if (!CL.pub && !CL.groups.length) return toast('Bật "Lên bảng xếp hạng công khai" hoặc vào một nhóm trước'); await clPush(true); toast(CLS.err ? 'Chưa đồng bộ được' : 'Đã đồng bộ'); clLoad(); },
+  clScope(el) { CLS.scope = el.dataset.c; CLS.rows = null; clLoad(); },
+  clMetric(el) { CLS.metric = el.dataset.k; CLS.rows = null; clLoad(); },
+  clPer(el) { CLS.per = el.dataset.v; CLS.rows = null; clLoad(); },
+  clRefresh() { clLoad(); },
+  clSetupShow() { CLS.showSetup = !CLS.showSetup; rerender(); },
+  async clCopyRules() { try { await navigator.clipboard.writeText(CL_RULES); toast('Đã sao chép Rules'); } catch (e) { modal(`<h3>Rules</h3><textarea rows="14" readonly style="width:100%;font-size:11px">${esc(CL_RULES)}</textarea><button class="btn block mt" data-a="closeModal">Đóng</button>`); } },
+  clSaveCfg() { const c = clParseCfg(CLS.f.cfg); if (!c) return toast('Chưa đọc được cấu hình: cần apiKey, projectId, appId'); CL.cfg = c; clSave(); CLS.started = false; CLS.ready = false; CLS.err = ''; toast('Đã lưu cấu hình'); rerender(); },
+  async clNewG() {
+    if (!clNickOk()) return toast('Nhập biệt danh trước'); const n = CLS.f.gname.trim() || 'Nhóm của tôi', c = clCode(), id = CLS.user.uid;
+    try { await cloud().put('groups/' + c, { name: n, owner: id, ts: Date.now() }); await cloud().put(`groups/${c}/m/${id}`, clPayload(clStats())); CL.groups.push({ c, n }); CLS.scope = c; CLS.f.gname = ''; clSave(); toast('Đã tạo nhóm ' + n); clLoad(); } catch (e) { CLS.err = clErr(e); rerender(); }
+  },
+  async clJoinG() {
+    if (!clNickOk()) return toast('Nhập biệt danh trước'); const c = CLS.f.gcode.trim().toUpperCase(); if (!/^[A-Z0-9]{8}$/.test(c)) return toast('Mã gồm 8 ký tự'); if (CL.groups.some(g => g.c === c)) return toast('Anh đã ở trong nhóm này');
+    try { const m = await cloud().get('groups/' + c); if (!m) return toast('Mã nhóm không đúng'); await cloud().put(`groups/${c}/m/${CLS.user.uid}`, clPayload(clStats())); CL.groups.push({ c, n: m.name || 'Nhóm' }); CLS.scope = c; CLS.f.gcode = ''; clSave(); toast('Đã vào nhóm ' + (m.name || '')); clLoad(); } catch (e) { CLS.err = clErr(e); rerender(); }
+  },
+  async clLeave(el) { const c = el.dataset.c; if (!confirm('Rời nhóm này? Số liệu của anh sẽ bị xoá khỏi nhóm.')) return; try { await cloud().del(`groups/${c}/m/${CLS.user.uid}`); } catch (e) { } CL.groups = CL.groups.filter(g => g.c !== c); if (CLS.scope === c) CLS.scope = 'pub'; clSave(); CLS.rows = null; clLoad(); },
+  async clCopy(el) { const u = location.origin + location.pathname + '#/club/' + el.dataset.c; try { if (navigator.share) { await navigator.share({ title: 'Vào nhóm FitTrack VN', text: 'Vào nhóm tập cùng mình, mã ' + el.dataset.c, url: u }); return; } await navigator.clipboard.writeText(u); toast('Đã chép link mời'); } catch (e) { if (e.name !== 'AbortError') prompt('Link mời:', u); } },
+  async clUnpub() { CL.pub = false; clSave(); try { await cloud().del('board/' + CLS.user.uid); } catch (e) { } toast('Đã gỡ khỏi bảng công khai'); clLoad(); },
+  async clDelAll() {
+    if (!confirm('Xoá tài khoản cộng đồng và toàn bộ số liệu đã đăng? Dữ liệu tập trong app trên máy vẫn giữ nguyên.')) return; const id = CLS.user.uid;
+    try { try { await cloud().del('board/' + id); } catch (e) { } for (const g of CL.groups) { try { await cloud().del(`groups/${g.c}/m/${id}`); } catch (e) { } } await cloud().delUser(); const cfg = CL.cfg; CL = { ...clDef(), cfg }; clSave(); CLS.rows = null; CLS.user = null; toast('Đã xoá tài khoản và dữ liệu cộng đồng'); } catch (e) { CLS.err = clErr(e); }
+    rerender();
+  }
+};
+const clBoot = () => { if (clCfg() && CL.hint) setTimeout(clStart, 2500); };
+
 /* ---------- Giấc ngủ ---------- */
 const slMin = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
 const hmStr = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
@@ -1876,7 +2136,7 @@ function vExercises() {
 function vProfile() {
   const p = S.profile, t = targets(), hasDemo = S.sessions.some(s => s.demo);
   const f = (lb, path, extra = '') => `<div><label>${lb}</label><input data-in="pf" data-f="${path}" inputmode="decimal" value="${esc(p[path] || '')}" ${extra}></div>`;
-  return `${head('Hồ sơ & mục tiêu')}<a class="btn block" href="#/health">🩺 Hồ sơ sức khoẻ (khám, xét nghiệm)</a><a class="btn block mt" href="#/doctor">📄 Báo cáo gửi bác sĩ</a><a class="btn block mt" href="#/gout">🦶 Gút và acid uric</a><a class="btn block mt" href="#/track">💊 Thuốc và rượu bia theo ngày</a>${lockCard()}<div class="card"><label>Tên</label><input data-in="pf" data-f="name" data-s="1" value="${esc(p.name)}">
+  return `${head('Hồ sơ & mục tiêu')}<a class="btn block" href="#/health">🩺 Hồ sơ sức khoẻ (khám, xét nghiệm)</a><a class="btn block mt" href="#/doctor">📄 Báo cáo gửi bác sĩ</a><a class="btn block mt" href="#/club">🏆 Cộng đồng & thành tích</a><a class="btn block mt" href="#/gout">🦶 Gút và acid uric</a><a class="btn block mt" href="#/track">💊 Thuốc và rượu bia theo ngày</a>${lockCard()}<div class="card"><label>Tên</label><input data-in="pf" data-f="name" data-s="1" value="${esc(p.name)}">
   <div class="grid2"><div><label>Giới tính</label><select data-in="pf" data-f="sex" data-s="1"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Nam</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Nữ</option></select></div>${f('Tuổi', 'age')}</div>
   <div class="grid3">${f('Cao (cm)', 'height')}${f('Nặng (kg)', 'weight')}${f('Mục tiêu (kg)', 'goalWeight')}</div>
   <label>Mục tiêu chính</label><select data-in="pf" data-f="goal" data-s="1"><option value="recomp" ${p.goal === 'recomp' ? 'selected' : ''}>Giảm mỡ và tăng cơ (recomp)</option><option value="giam-mo" ${p.goal === 'giam-mo' ? 'selected' : ''}>Giảm mỡ</option><option value="tang-co" ${p.goal === 'tang-co' ? 'selected' : ''}>Tăng cơ</option></select>
@@ -1924,7 +2184,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'scan': html = vScan(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'club': html = vClub(b); break; case 'scan': html = vScan(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
   drawNav(route); trkTick();
@@ -1935,6 +2195,7 @@ window.addEventListener('hashchange', render);
 const rerender = () => { const y = window.scrollY; render(); window.scrollTo(0, y); };
 const curRoutine = () => S.routines.find(x => x.id === (location.hash.split('/')[2]));
 const A = {
+  ...CA,
   exVid(el) { const cur = (S.exVid || {})[el.dataset.id] || '', v = prompt('Dán link video hướng dẫn (YouTube, TikTok, Drive...). Để trống để xoá.', cur); if (v === null) return; const u = v.trim(); if (u && !/^https?:\/\//i.test(u)) return toast('Link phải bắt đầu bằng http hoặc https'); S.exVid = S.exVid || {}; if (u) S.exVid[el.dataset.id] = u; else delete S.exVid[el.dataset.id]; save(); rerender(); },
   aiSaveKey() { const k = $('#ai-key').value.trim(); AI.p = $('#ai-p').value; AI.model = $('#ai-model').value.trim(); if (k) AI.key = k; if (!AI.key) return toast('Dán khoá API'); aiSave(); toast('Đã lưu'); rerender(); },
   aiClear() { if (!confirm('Xoá khoá API khỏi máy này?')) return; AI.key = ''; aiSave(); scan.res = null; rerender(); },
@@ -2226,6 +2487,7 @@ document.addEventListener('click', e => {
 function onInput(e, committed) {
   const el = e.target, k = el.dataset.in; if (!k) return;
   if (committed && (k === 'fq' || k === 'pq' || k === 'beerq' || k === 'rbq')) return; // tránh vẽ lại danh sách giữa lúc đang chạm
+  if (k === 'clf') { clInput(el, committed); return; }
   if (k === 'note') { S.active.note = el.value; save(); }
   else if (k === 'ws') { const s = S.active.exs[+el.dataset.i].sets[+el.dataset.j]; s[el.dataset.f] = el.value; save(); }
   else if (k === 'wl') {
@@ -2441,4 +2703,4 @@ function lockCard() {
   <div class="grid2 mt"><button class="btn" data-a="lkChange">Đổi mật khẩu</button><button class="btn danger" data-a="lkOff">Tắt khoá</button></div>
   <div class="sub mt">Khoá này chặn người khác mở app trên máy của bạn. Dữ liệu vẫn nằm trong bộ nhớ trình duyệt, không được mã hoá, nên đừng coi nó như két sắt. Vân tay chỉ là cách mở nhanh, kiểm tra bằng cảm biến của điện thoại.</div></div>`;
 }
-lkBoot(); applyTheme(); schedNotif(); render();
+lkBoot(); applyTheme(); schedNotif(); render(); clBoot();
