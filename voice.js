@@ -1,7 +1,13 @@
 /* Hỏi nhanh thời tiết bằng giọng nói và đọc câu trả lời (giọng nam trầm nếu máy có). Dùng WXP/wxFetch trong widgets.js. */
 const VCK = 'mgh-vc-v1';
-let VC = { pitch: 0.6, rate: 0.95, voice: '', speak: true };
-try { VC = { ...VC, ...JSON.parse(localStorage.getItem(VCK) || '{}') }; } catch (e) { }
+const vcUA = navigator.userAgent, vcOS = /iPad|iPhone|iPod/.test(vcUA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(vcUA) ? 'android' : /Mac/.test(vcUA) ? 'mac' : /Win/.test(vcUA) ? 'win' : 'khac';
+const vcBr = /SamsungBrowser/i.test(vcUA) ? 'samsung' : /Edg\//.test(vcUA) || /EdgA|EdgiOS/.test(vcUA) ? 'edge' : /Firefox|FxiOS/i.test(vcUA) ? 'firefox' : /OPR\/|Opera/i.test(vcUA) ? 'opera' : /Chrome|CriOS/i.test(vcUA) ? 'chrome' : /Safari/i.test(vcUA) ? 'safari' : 'khac';
+const vcBrName = { samsung: 'Samsung Internet', edge: 'Edge', firefox: 'Firefox', opera: 'Opera', chrome: 'Chrome', safari: 'Safari', khac: 'trình duyệt này' }[vcBr] + { ios: ' trên iPhone/iPad', android: ' trên Android', mac: ' trên Mac', win: ' trên Windows', khac: '' }[vcOS];
+const vcKey = vcBr + '-' + vcOS;
+// Giọng Edge "Natural" và giọng Google qua mạng thường bỏ qua độ trầm; Safari/iOS thường chịu độ trầm.
+let VC = { speak: true, by: {} };
+try { const o = JSON.parse(localStorage.getItem(VCK) || '{}'); VC = { speak: o.speak !== false, by: o.by || {} }; if (o.voice !== undefined && !VC.by[vcKey]) VC.by[vcKey] = { voice: o.voice || '', pitch: o.pitch || 0.6, rate: o.rate || 0.95 }; } catch (e) { }
+const vcCfg = () => VC.by[vcKey] = VC.by[vcKey] || { voice: '', pitch: vcOS === 'ios' || vcBr === 'safari' ? 0.55 : 0.6, rate: 0.95 };
 const vcSave = () => { try { localStorage.setItem(VCK, JSON.stringify(VC)); } catch (e) { } };
 const vcNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const VC_PLACES = [
@@ -55,17 +61,19 @@ function vcAnswer(text) {
 /* --- Đọc to --- */
 const vcSyn = () => window.speechSynthesis || null;
 function vcVoices() { const s = vcSyn(); return s ? s.getVoices().filter(v => /^vi/i.test(v.lang)) : []; }
+const vcFem = v => /hoai|my\b|linh|mai|lan|huong|female|woman|thu|ngoc|ha\b|an\b/i.test(v.name), vcMale = v => /nam|male|minh|duc|khoi|tuan|quan|hung|man\b/i.test(v.name);
+const vcTag = v => (vcMale(v) && !vcFem(v) ? 'nam' : vcFem(v) && !vcMale(v) ? 'nữ' : 'chưa rõ') + (v.localService === false ? ', qua mạng' : '');
 function vcPick() {
-  const vs = vcVoices(); if (!vs.length) return null; const mine = vs.find(v => v.name === VC.voice); if (mine) return mine;
+  const vs = vcVoices(); if (!vs.length) return null; const mine = vs.find(v => v.name === vcCfg().voice); if (mine) return mine;
   const sc = v => (/nam|male|minh|duc|khoi|tuan|quan|hung|nguyen|man/i.test(v.name) ? 3 : 0) - (/hoai|my\b|linh|mai|lan|huong|female|woman|thu|ngoc/i.test(v.name) ? 3 : 0) + (/natural|online|neural/i.test(v.name) ? 1 : 0);
   return [...vs].sort((a, b) => sc(b) - sc(a))[0];
 }
 function vcSay(text) {
-  const s = vcSyn(); if (!s || !VC.speak) return false; s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'vi-VN'; const v = vcPick(); if (v) u.voice = v; u.pitch = Math.max(0.1, Math.min(2, VC.pitch)); u.rate = Math.max(0.5, Math.min(1.5, VC.rate));
+  const s = vcSyn(); if (!s || !VC.speak) return false; s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'vi-VN'; const v = vcPick(); if (v) u.voice = v; const C = vcCfg(); u.pitch = Math.max(0.1, Math.min(2, C.pitch)); u.rate = Math.max(0.5, Math.min(1.5, C.rate));
   u.onend = u.onerror = () => { const b = document.getElementById('vc-stop'); if (b) b.hidden = true; }; s.speak(u); const b = document.getElementById('vc-stop'); if (b) b.hidden = false; return true;
 }
 let vcRec = null, vcUnl = false;
-const vcIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), vcSaf = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent) || vcIOS, vcStand = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches && vcIOS);
+const vcIOS = vcOS === 'ios', vcSaf = vcBr === 'safari' || vcIOS, vcStand = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches && vcIOS);
 function vcUnlock() { const s = vcSyn(); if (vcUnl || !s) return; vcUnl = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'vi-VN'; s.speak(u); } catch (e) { } }
 function vcStopAll() { try { if (vcRec) { vcRec.onend = null; vcRec.abort(); } } catch (e) { } vcRec = null; try { const s = vcSyn(); if (s) s.cancel(); } catch (e) { } }
 const vcSet = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
@@ -80,7 +88,24 @@ async function vcAsk(text) {
 }
 let VCL = '';
 
+function vcVoiceList() {
+  const vs = vcVoices(), cur = vcPick(), C = vcCfg();
+  if (!vs.length) return '<div class="sub mt">Trình duyệt chưa báo có giọng tiếng Việt, sẽ dùng giọng mặc định của máy. Có thể danh sách đang tải, hãy mở lại mục này sau vài giây.</div>';
+  return `<div class="sub mt">Giọng tiếng Việt có trên ${esc(vcBrName)}: bấm “Nghe” để thử, bấm “Chọn” để dùng.</div>` + vs.map(v => `<div class="item" style="padding:8px 0"><div class="sp"><b style="font-size:14px">${esc(v.name.replace(/^(Microsoft|Google) /, '$1 '))}</b><div class="sub">${vcTag(v)}${cur && cur.name === v.name ? ' · đang dùng' : ''}</div></div><button class="btn sm" data-a="vcHear" data-v="${esc(v.name)}">Nghe</button><button class="btn sm ${cur && cur.name === v.name ? 'pri' : ''}" data-a="vcChoose" data-v="${esc(v.name)}">${cur && cur.name === v.name && C.voice === v.name ? 'Đã chọn' : 'Chọn'}</button></div>`).join('') + `<button class="btn sm mt" data-a="vcAuto">Tự chọn giọng nam tốt nhất</button>`;
+}
+function vcHelp() {
+  if (vcBr === 'safari' || vcOS === 'ios') return 'Trên iPhone và Mac thường chỉ có giọng nữ. Tải thêm giọng tại Cài đặt > Trợ năng > Nội dung được đọc > Giọng nói > Tiếng Việt. Độ trầm có tác dụng với giọng của Safari.';
+  if (vcBr === 'edge') return 'Edge có giọng nam “NamMinh” rất tự nhiên (cần mạng). Giọng tự nhiên qua mạng thường bỏ qua độ trầm.';
+  if (vcBr === 'chrome' && vcOS === 'android' || vcBr === 'samsung') return 'Android dùng giọng của dịch vụ Chuyển văn bản thành giọng nói. Có thể tải thêm giọng tại Cài đặt > Quản lý chung > Chuyển văn bản thành giọng nói.';
+  if (vcBr === 'chrome') return 'Chrome dùng giọng của hệ điều hành, và vài giọng Google qua mạng sẽ bỏ qua độ trầm. Muốn có giọng nam tự nhiên, thử mở app bằng Edge.';
+  if (vcBr === 'firefox') return 'Firefox dùng giọng của hệ điều hành và chưa hỗ trợ nhận giọng nói, bạn gõ câu hỏi để được đọc to.';
+  return 'Danh sách giọng phụ thuộc hệ điều hành và trình duyệt.';
+}
+const vcRefresh = () => vcSet('vc-vl', vcVoiceList());
 const VA = {
+  vcHear(el) { const C = vcCfg(), old = C.voice; C.voice = el.dataset.v; vcSay('Xin chào, đây là giọng đọc thời tiết của My Gym Home.'); C.voice = old; },
+  vcChoose(el) { vcCfg().voice = el.dataset.v; vcSave(); vcRefresh(); toast('Đã chọn giọng'); },
+  vcAuto() { vcCfg().voice = ''; vcSave(); vcRefresh(); toast('Đã tự chọn giọng nam tốt nhất'); },
   vcOpen() {
     const sr = window.SpeechRecognition || window.webkitSpeechRecognition, vs = vcVoices();
     modal(`<h3>🎤 Hỏi nhanh thời tiết</h3>
@@ -89,11 +114,11 @@ const VA = {
     <div class="row mt" style="gap:8px"><input id="vc-in" placeholder="Hoặc gõ: thời tiết Hà Nội" aria-label="Câu hỏi" enterkeyhint="send" autocomplete="off" lang="vi" style="flex:1"><button class="btn" data-a="vcSend">Hỏi</button></div>
     <div class="days mt">${['Hà Nội', 'TP.HCM', 'Miền Trung ngày mai', 'Tây Nguyên có mưa không', 'Cả nước'].map(q => `<button class="btn sm" data-a="vcQ" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div id="vc-box" class="mt"></div>
-    <details class="mt"><summary class="sub" style="cursor:pointer">Giọng đọc</summary><label style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" style="width:auto" data-vc="speak" ${VC.speak ? 'checked' : ''}> Đọc to câu trả lời</label>
-      <label>Giọng${vs.length ? '' : ' (máy chưa có giọng tiếng Việt, sẽ dùng giọng mặc định)'}</label><select data-vc="voice"><option value="">Tự chọn giọng nam nếu có</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === VC.voice ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
-      <label>Độ trầm: <b id="vc-pv">${VC.pitch.toFixed(2)}</b> (thấp hơn là trầm hơn)</label><input type="range" min="0.3" max="1.2" step="0.05" value="${VC.pitch}" data-vc="pitch" style="width:100%">
-      <label>Tốc độ: <b id="vc-rv">${VC.rate.toFixed(2)}</b></label><input type="range" min="0.6" max="1.3" step="0.05" value="${VC.rate}" data-vc="rate" style="width:100%">
-      <button class="btn sm mt" data-a="vcTest">Nghe thử</button><div class="sub mt">Giọng nam hay nữ do hệ điều hành của máy quyết định (iPhone và Mac thường chỉ có giọng tiếng Việt nữ, có thể tải thêm tại Cài đặt > Trợ năng > Nội dung được đọc > Giọng nói). Nếu chỉ có giọng nữ, hạ độ trầm xuống sẽ nghe trầm hơn.</div></details>
+    <details class="mt" open><summary class="sub" style="cursor:pointer">Giọng đọc (${esc(vcBrName)})</summary><label style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" style="width:auto" data-vc="speak" ${VC.speak ? 'checked' : ''}> Đọc to câu trả lời</label>
+      <div id="vc-vl">${vcVoiceList()}</div>
+      <label>Độ trầm: <b id="vc-pv">${vcCfg().pitch.toFixed(2)}</b> (thấp hơn là trầm hơn)</label><input type="range" min="0.3" max="1.2" step="0.05" value="${vcCfg().pitch}" data-vc="pitch" style="width:100%">
+      <label>Tốc độ: <b id="vc-rv">${vcCfg().rate.toFixed(2)}</b></label><input type="range" min="0.6" max="1.3" step="0.05" value="${vcCfg().rate}" data-vc="rate" style="width:100%">
+      <div class="sub mt">Mỗi trình duyệt có bộ giọng riêng, nên app nhớ giọng chọn riêng cho từng trình duyệt. ${esc(vcHelp())}</div></details>
     <div class="sub mt">Khi nói, trình duyệt (Chrome, Edge, Safari) có thể gửi âm thanh tới máy chủ của hãng để nhận dạng. App không lưu âm thanh. Gõ câu hỏi thì không gửi gì.</div>
     <button class="btn block mt" data-a="closeModal">Đóng</button>`);
   },
@@ -113,10 +138,10 @@ const VA = {
   }
 };
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'vc-in') { e.preventDefault(); vcUnlock(); vcAsk(e.target.value); } });
-document.addEventListener('change', e => { const el = e.target; if (!el.dataset || !el.dataset.vc) return; const k = el.dataset.vc; if (k === 'speak') VC.speak = el.checked; else if (k === 'voice') VC.voice = el.value; else VC[k] = +el.value; vcSave(); });
-document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.vc) return; if (el.dataset.vc === 'pitch') { VC.pitch = +el.value; vcSet('vc-pv', VC.pitch.toFixed(2)); } if (el.dataset.vc === 'rate') { VC.rate = +el.value; vcSet('vc-rv', VC.rate.toFixed(2)); } vcSave(); });
+document.addEventListener('change', e => { const el = e.target; if (!el.dataset || !el.dataset.vc) return; const k = el.dataset.vc; if (k === 'speak') VC.speak = el.checked; else vcCfg()[k] = +el.value; vcSave(); });
+document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.vc) return; if (el.dataset.vc === 'pitch') { vcCfg().pitch = +el.value; vcSet('vc-pv', (+el.value).toFixed(2)); } if (el.dataset.vc === 'rate') { vcCfg().rate = +el.value; vcSet('vc-rv', (+el.value).toFixed(2)); } vcSave(); });
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-a="closeModal"]')) vcStopAll(); }, true);
 window.addEventListener('hashchange', vcStopAll);
 if (window.speechSynthesis) { try { speechSynthesis.getVoices(); } catch (e) { } }
 
-if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { const sel = document.querySelector('select[data-vc="voice"]'); if (sel && sel.options.length <= 1) { vcVoices().forEach(v => { const o = document.createElement('option'); o.value = v.name; o.textContent = v.name; sel.appendChild(o); }); } });
+if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { if (document.getElementById('vc-vl')) vcRefresh(); });
