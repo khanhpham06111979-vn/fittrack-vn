@@ -132,7 +132,7 @@ const NAV = [['#/', 'Home', '<svg viewBox="0 0 24 24" width="24" height="24" fil
 function drawNav(route) {
   $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', gout: 'profile', club: 'profile', weather: 'Home', scan: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', gout: 'profile', club: 'profile', weather: 'Home', radar: 'Home', scan: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -2187,9 +2187,9 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'club': html = vClub(b); break; case 'weather': html = vWeather(); break; case 'scan': html = vScan(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'club': html = vClub(b); break; case 'weather': html = vWeather(); break; case 'radar': html = vRadar(); break; case 'scan': html = vScan(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
-  if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); }
+  if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); if (a === 'radar') radarInit(); }
   drawNav(route); trkTick();
 }
 window.addEventListener('hashchange', render);
@@ -2491,6 +2491,7 @@ function onInput(e, committed) {
   const el = e.target, k = el.dataset.in; if (!k) return;
   if (committed && (k === 'fq' || k === 'pq' || k === 'beerq' || k === 'rbq')) return; // tránh vẽ lại danh sách giữa lúc đang chạm
   if (k === 'clf') { clInput(el, committed); return; }
+  if (k === 'rdSlide') { A.radarSlide(el); return; }
   if (k === 'note') { S.active.note = el.value; save(); }
   else if (k === 'ws') { const s = S.active.exs[+el.dataset.i].sets[+el.dataset.j]; s[el.dataset.f] = el.value; save(); }
   else if (k === 'wl') {

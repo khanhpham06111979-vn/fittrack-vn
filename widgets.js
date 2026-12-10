@@ -6,9 +6,9 @@ const WX_CITIES = [['dbp', 'Điện Biên', 'Tây Bắc', 21.39, 103.02, 'r'], [
 ['vinh', 'Vinh', 'Bắc Trung Bộ', 18.68, 105.68, 'l'], ['hue', 'Huế', 'Bắc Trung Bộ', 16.46, 107.59, 'l'], ['dn', 'Đà Nẵng', 'Nam Trung Bộ', 16.05, 108.2, 'r'], ['qn', 'Quy Nhơn', 'Nam Trung Bộ', 13.78, 109.22, 'r'], ['nt', 'Nha Trang', 'Nam Trung Bộ', 12.24, 109.2, 'r'],
 ['bmt', 'Buôn Ma Thuột', 'Tây Nguyên', 12.67, 108.04, 'l'], ['hcm', 'TP.HCM', 'Đông Nam Bộ', 10.82, 106.63, 'l'], ['ct', 'Cần Thơ', 'Tây Nam Bộ', 10.03, 105.78, 'l'], ['cm', 'Cà Mau', 'Tây Nam Bộ', 9.18, 105.15, 'l']]
   .map(a => ({ id: a[0], n: a[1], r: a[2], la: a[3], lo: a[4], s: a[5] }));
-let WXP = { city: 'hp', clock: 'dg', data: null, ts: 0, me: null, loading: false, err: '', tryTs: 0 };
-try { const o = JSON.parse(localStorage.getItem(WXK) || '{}'); WXP = { ...WXP, city: o.city || 'hp', clock: o.clock || 'dg', data: o.data || null, ts: o.ts || 0, me: o.me || null }; } catch (e) { }
-const wxSave = () => { try { localStorage.setItem(WXK, JSON.stringify({ city: WXP.city, clock: WXP.clock, data: WXP.data, ts: WXP.ts, me: WXP.me })); } catch (e) { } };
+let WXP = { city: 'hp', clock: 'dg', layer: 't', data: null, ts: 0, me: null, loading: false, err: '', tryTs: 0 };
+try { const o = JSON.parse(localStorage.getItem(WXK) || '{}'); WXP = { ...WXP, city: o.city || 'hp', clock: o.clock || 'dg', layer: o.layer || 't', data: o.data || null, ts: o.ts || 0, me: o.me || null }; } catch (e) { }
+const wxSave = () => { try { localStorage.setItem(WXK, JSON.stringify({ city: WXP.city, clock: WXP.clock, layer: WXP.layer, data: WXP.data, ts: WXP.ts, me: WXP.me })); } catch (e) { } };
 const wxCities = () => WXP.me ? [...WX_CITIES, { id: 'me', n: 'Vị trí của tôi', r: 'Theo GPS', la: WXP.me.la, lo: WXP.me.lo, s: 'r' }] : WX_CITIES;
 const wxCity = () => wxCities().find(c => c.id === WXP.city) || WX_CITIES[3];
 const wxRe = () => { const r = location.hash.slice(1) || '/'; if (r === '/' || r.startsWith('/weather')) rerender(); };
@@ -32,6 +32,11 @@ function solar2lunar(dd, mm, yy) {
 }
 const CAN = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'], CHI = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'];
 const canChi = y => CAN[(y + 6) % 10] + ' ' + CHI[(y + 8) % 12];
+const dayCC = d => { const jd = lnJd(d.getDate(), d.getMonth() + 1, d.getFullYear()); return { can: (jd + 9) % 10, chi: (jd + 1) % 12 }; };
+const HD = [[0, 1, 3, 6, 8, 9], [2, 3, 5, 8, 10, 11], [0, 1, 4, 5, 7, 10], [0, 2, 3, 6, 7, 9], [2, 4, 5, 8, 9, 11], [1, 4, 6, 7, 10, 11]];
+const gioStr = h => { const s = (h * 2 + 23) % 24; return CHI[h] + ' ' + s + '–' + (s + 2) % 24; };
+const hourChi = h => Math.floor(((h + 1) % 24) / 2);
+const monthCC = l => ({ can: (((l.y + 6) % 10) * 2 + l.m + 1) % 10, chi: (l.m + 1) % 12 });
 const lnCache = {}; const lunarOf = d => { const k = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); return lnCache[k] || (lnCache[k] = solar2lunar(d.getDate(), d.getMonth() + 1, d.getFullYear())); };
 const HUB_SOLAR = [[1, 1, 'Tết Dương lịch'], [14, 2, 'Valentine'], [8, 3, 'Quốc tế Phụ nữ'], [30, 4, 'Giải phóng miền Nam'], [1, 5, 'Quốc tế Lao động'], [1, 6, 'Quốc tế Thiếu nhi'], [27, 7, 'Thương binh liệt sĩ'], [2, 9, 'Quốc khánh'], [20, 10, 'Phụ nữ Việt Nam'], [20, 11, 'Nhà giáo Việt Nam'], [22, 12, 'Thành lập Quân đội ND'], [24, 12, 'Đêm Giáng sinh'], [25, 12, 'Lễ Giáng sinh']];
 const HUB_LUNAR = { '1/1': 'Tết Nguyên Đán', '15/1': 'Rằm tháng Giêng', '10/3': 'Giỗ Tổ Hùng Vương', '15/4': 'Lễ Phật Đản', '5/5': 'Tết Đoan Ngọ', '15/7': 'Vu Lan', '15/8': 'Tết Trung Thu', '23/12': 'Ông Táo chầu trời' };
@@ -66,6 +71,14 @@ function wxIco(c, day = 1, s = 28) {
 }
 const wxCol = t => { const k = Math.max(0, Math.min(1, (t - 14) / 24)); return `hsl(${Math.round(215 - k * 215)} 85% ${52 - k * 6}%)`; };
 const r0 = v => Number.isFinite(v) ? Math.round(v) : '–';
+const cloudCol = k => { const x = Math.max(0, Math.min(1, (Number.isFinite(k) ? k : 50) / 100)); return `hsl(${Math.round(45 + x * 170)} ${Math.round(95 - x * 80)}% ${Math.round(55 - x * 8)}%)`; };
+const rainCol = p => { const x = Math.max(0, Math.min(1, (Number.isFinite(p) ? p : 0) / 100)); return `hsl(${Math.round(200 + x * 40)} ${Math.round(25 + x * 60)}% ${Math.round(72 - x * 32)}%)`; };
+const WX_LAY = {
+  t: { n: 'Nhiệt độ', f: d => ({ txt: r0(d.t) + '°', col: wxCol(d.t) }), leg: [[15, 21, 26, 31, 37].map(wxCol), '15°', '38°C'] },
+  c: { n: 'Mây', f: d => ({ txt: Number.isFinite(d.k) ? r0(d.k) + '%' : '–', col: cloudCol(d.k) }), leg: [[0, 25, 50, 75, 100].map(cloudCol), 'Quang', 'Kín mây'] },
+  r: { n: 'Mưa', f: d => { const p = (d.d && d.d[0] || {}).p; return { txt: Number.isFinite(p) ? r0(p) + '%' : '–', col: rainCol(p) }; }, leg: [[0, 25, 50, 75, 100].map(rainCol), 'Khô', 'Khả năng mưa cao'] }
+};
+const wxLayerTabs = () => `<div class="tabs" style="margin:0 0 10px">${Object.keys(WX_LAY).map(k => `<button class="btn sm ${(WXP.layer || 't') === k ? 'on' : ''}" data-a="wxLayer" data-l="${k}">${WX_LAY[k].n}</button>`).join('')}</div>`;
 
 /* --- Tải dữ liệu thời tiết --- */
 async function wxFetch(force) {
@@ -74,9 +87,9 @@ async function wxFetch(force) {
   WXP.loading = true; WXP.err = ''; WXP.tryTs = Date.now();
   const L = wxCities();
   try {
-    const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + L.map(c => c.la).join(',') + '&longitude=' + L.map(c => c.lo).join(',') + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=Asia%2FBangkok&forecast_days=4&wind_speed_unit=kmh';
+    const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + L.map(c => c.la).join(',') + '&longitude=' + L.map(c => c.lo).join(',') + '&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day,cloud_cover,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max&timezone=Asia%2FBangkok&forecast_days=4&wind_speed_unit=kmh';
     const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j]; const d = {};
-    L.forEach((c, i) => { const x = j[i]; if (!x || !x.current) return; const dl = x.daily || {}; d[c.id] = { t: x.current.temperature_2m, f: x.current.apparent_temperature, h: x.current.relative_humidity_2m, w: x.current.wind_speed_10m, c: x.current.weather_code, day: x.current.is_day, d: (dl.time || []).map((tm, k) => ({ tm, c: dl.weather_code[k], hi: dl.temperature_2m_max[k], lo: dl.temperature_2m_min[k], p: dl.precipitation_probability_max[k], uv: dl.uv_index_max[k] })) }; });
+    L.forEach((c, i) => { const x = j[i]; if (!x || !x.current) return; const dl = x.daily || {}; d[c.id] = { t: x.current.temperature_2m, f: x.current.apparent_temperature, h: x.current.relative_humidity_2m, w: x.current.wind_speed_10m, c: x.current.weather_code, day: x.current.is_day, k: x.current.cloud_cover, pr: x.current.precipitation, d: (dl.time || []).map((tm, k) => ({ tm, c: dl.weather_code[k], hi: dl.temperature_2m_max[k], lo: dl.temperature_2m_min[k], p: dl.precipitation_probability_max[k], uv: dl.uv_index_max[k] })) }; });
     if (!Object.keys(d).length) throw new Error('empty'); WXP.data = d; WXP.ts = Date.now(); wxSave();
   } catch (e) { WXP.err = 'Không tải được thời tiết. Cần có mạng.'; }
   WXP.loading = false; wxRe();
@@ -87,7 +100,8 @@ function wxAdvice(w) {
   if (w.c >= 95) return ['bad', 'Có dông, nên tập trong nhà.'];
   if (f >= 38 || uv >= 11) return ['bad', 'Nắng nóng gay gắt, nên tập trong nhà.' + uric];
   if (rainy) return ['warn', 'Có mưa, nên tập trong nhà hoặc đi bộ nhẹ khi tạnh.'];
-  if (f >= 34 || uv >= 8) return ['warn', 'Nóng hoặc UV cao: tập sáng sớm/chiều tối, mang nước.' + uric];
+  if (!w.day && f >= 34) return ['warn', 'Tối vẫn nóng: tập nhẹ, mang nước, nghỉ giữa các hiệp.' + uric];
+  if (w.day && (f >= 34 || uv >= 8)) return ['warn', 'Nóng hoặc UV cao: tập sáng sớm hoặc chiều tối, mang nước.' + uric];
   if (f <= 15) return ['warn', 'Trời lạnh, khởi động kỹ trước khi tập.'];
   return ['good', 'Thời tiết tốt để chạy bộ, đi bộ ngoài trời.'];
 }
@@ -99,23 +113,23 @@ const VN_OUT = [[22.40, 102.15], [22.75, 102.45], [22.80, 102.95], [22.50, 103.3
 const HOANG_SA = [[16.55, 112.3], [16.45, 111.8], [16.65, 112.0], [16.2, 111.6], [16.0, 112.4], [15.85, 111.7], [16.4, 112.7], [16.1, 112.2]], TRUONG_SA = [[8.65, 111.9], [9.2, 112.9], [10.4, 114.3], [9.8, 114.0], [8.9, 112.3], [10.2, 113.4], [11.4, 114.5], [9.0, 113.6], [7.9, 112.8], [10.7, 114.0], [8.4, 113.2], [9.5, 113.2]];
 const MAP_W = 360, MAP_K = MAP_W / 13.4, mapX = lo => +((lo - 101.8) * MAP_K).toFixed(1), mapY = la => +((23.7 - la) * MAP_K).toFixed(1), MAP_H = Math.round((23.7 - 6.6) * MAP_K);
 function wxMap() {
-  const D = WXP.data || {}, sel = WXP.city, cs = WX_CITIES.filter(c => D[c.id]).sort((a, b) => b.la - a.la);
-  const grad = cs.length ? `<linearGradient id="wxg" x1="0" x2="0" gradientUnits="userSpaceOnUse" y1="${mapY(23.4)}" y2="${mapY(8.6)}">${cs.map(c => `<stop offset="${Math.max(0, Math.min(1, (23.4 - c.la) / 14.8)).toFixed(3)}" stop-color="${wxCol(D[c.id].t)}"/>`).join('')}</linearGradient>` : '';
+  const D = WXP.data || {}, sel = WXP.city, LY = WX_LAY[WXP.layer] || WX_LAY.t, cs = WX_CITIES.filter(c => D[c.id]).sort((a, b) => b.la - a.la);
+  const grad = cs.length ? `<linearGradient id="wxg" x1="0" x2="0" gradientUnits="userSpaceOnUse" y1="${mapY(23.4)}" y2="${mapY(8.6)}">${cs.map(c => `<stop offset="${Math.max(0, Math.min(1, (23.4 - c.la) / 14.8)).toFixed(3)}" stop-color="${LY.f(D[c.id]).col}"/>`).join('')}</linearGradient>` : '';
   const land = 'M' + VN_OUT.map(p => mapX(p[1]) + ',' + mapY(p[0])).join('L') + 'Z';
   const isl = (a, r) => a.map(p => `<circle cx="${mapX(p[1])}" cy="${mapY(p[0])}" r="${r}" fill="#E2E8F0" opacity=".9"/>`).join('');
   const pill = c => {
-    const d = D[c.id], x = mapX(c.lo), y = mapY(c.la), on = c.id === sel, txt = (on ? c.n + ' ' : '') + r0(d.t) + '°', w = Math.round(txt.length * 6.4 + 14), px = c.s === 'r' ? x + 7 : x - 7 - w;
-    return `<g data-a="wxPick" data-c="${c.id}" role="button" tabindex="0" aria-label="${esc(c.n)} ${r0(d.t)} độ" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><circle cx="${x}" cy="${y}" r="${on ? 5.5 : 4.2}" fill="${wxCol(d.t)}" stroke="#fff" stroke-width="1.6"/><rect x="${px}" y="${y - 9}" width="${w}" height="18" rx="9" fill="#fff" stroke="${wxCol(d.t)}" ${on ? 'style="stroke:var(--acc)"' : ''} stroke-width="${on ? 2.6 : 1.4}"/><text x="${px + w / 2}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0F172A">${esc(txt)}</text></g>`;
+    const d = D[c.id], v = LY.f(d), x = mapX(c.lo), y = mapY(c.la), on = c.id === sel, txt = (on ? c.n + ' ' : '') + v.txt, w = Math.round(txt.length * 6.4 + 14), px = c.s === 'r' ? x + 7 : x - 7 - w;
+    return `<g data-a="wxPick" data-c="${c.id}" role="button" tabindex="0" aria-label="${esc(c.n)} ${esc(LY.n)} ${esc(v.txt)}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><circle cx="${x}" cy="${y}" r="${on ? 5.5 : 4.2}" fill="${v.col}" stroke="#fff" stroke-width="1.6"/><rect x="${px}" y="${y - 9}" width="${w}" height="18" rx="9" fill="#fff" stroke="${v.col}" ${on ? 'style="stroke:var(--acc)"' : ''} stroke-width="${on ? 2.6 : 1.4}"/><text x="${px + w / 2}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#0F172A">${esc(txt)}</text></g>`;
   };
   return `<svg class="wxmap" viewBox="0 0 ${MAP_W} ${MAP_H}" role="img" aria-label="Bản đồ nhiệt độ Việt Nam theo khu vực"><defs>${grad}<linearGradient id="wxo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3A66"/><stop offset="1" stop-color="#14527F"/></linearGradient></defs>
   <rect width="${MAP_W}" height="${MAP_H}" rx="18" fill="url(#wxo)"/><path d="${land}" fill="${cs.length ? 'url(#wxg)' : '#64748B'}" fill-opacity=".92" stroke="#E2E8F0" stroke-width="1.4" stroke-linejoin="round"/>
   ${isl(HOANG_SA, 1.5)}${isl(TRUONG_SA, 1.5)}<text x="${mapX(112.0)}" y="${mapY(17.25)}" text-anchor="middle" font-size="9" fill="#E2E8F0" font-weight="600">Quần đảo Hoàng Sa</text><text x="${mapX(113.2)}" y="${mapY(11.9)}" text-anchor="middle" font-size="9" fill="#E2E8F0" font-weight="600">Quần đảo Trường Sa</text><text x="${mapX(112.0)}" y="${mapY(17.25) + 10}" text-anchor="middle" font-size="8" fill="#CBD5E1">(Việt Nam)</text><text x="${mapX(113.2)}" y="${mapY(11.9) + 10}" text-anchor="middle" font-size="8" fill="#CBD5E1">(Việt Nam)</text>
   <text x="${mapX(109.9)}" y="${mapY(19.6)}" font-size="9" fill="#93C5FD" opacity=".9">Biển Đông</text>${cs.map(pill).join('')}
-  <g transform="translate(14 ${MAP_H - 30})"><rect width="92" height="8" rx="4" fill="url(#wxl)"/><text y="20" font-size="9" fill="#CBD5E1">15°</text><text x="92" y="20" text-anchor="end" font-size="9" fill="#CBD5E1">38°C</text></g><defs><linearGradient id="wxl">${[15, 21, 26, 31, 37].map((t, i) => `<stop offset="${i / 4}" stop-color="${wxCol(t)}"/>`).join('')}</linearGradient></defs></svg>`;
+  <g transform="translate(14 ${MAP_H - 30})"><rect width="92" height="8" rx="4" fill="url(#wxl)"/><text y="20" font-size="9" fill="#CBD5E1">${LY.leg[1]}</text><text x="92" y="20" text-anchor="${LY.leg[2].length > 6 ? 'start' : 'end'}" font-size="9" fill="#CBD5E1">${LY.leg[2]}</text></g><defs><linearGradient id="wxl">${LY.leg[0].map((cl, i) => `<stop offset="${i / 4}" stop-color="${cl}"/>`).join('')}</linearGradient></defs></svg>`;
 }
 const wxChips = () => `<div class="wxchips">${WX_CITIES.concat(WXP.me ? wxCities().slice(-1) : []).map(c => { const d = (WXP.data || {})[c.id]; return `<button class="wxchip ${c.id === WXP.city ? 'on' : ''}" data-a="wxPick" data-c="${c.id}">${d ? wxIco(d.c, d.day, 22) : ''}<span><b>${esc(c.n)}</b><em>${d ? r0(d.t) + '°' : '–'}</em></span></button>`; }).join('')}</div>`;
 function wxStatus() { return WXP.loading && !WXP.data ? '<div class="sub" style="padding:10px 2px">Đang tải thời tiết...</div>' : WXP.err ? `<div class="sub" style="padding:10px 2px">${esc(WXP.err)}${WXP.data ? ' Đang hiển thị dữ liệu lúc ' + pad2(new Date(WXP.ts).getHours()) + ':' + pad2(new Date(WXP.ts).getMinutes()) + '.' : ''} <button class="btn sm" data-a="wxRefresh">Thử lại</button></div>` : ''; }
-function wxMapCard() { wxFetch(); return `<div class="card wxcard">${WXP.data ? wxMap() : `<div class="wxmap wxskel" aria-hidden="true"></div>`}${wxStatus()}${WXP.data ? wxChips() : ''}<a class="btn block mt" href="#/weather">Chi tiết và dự báo 4 ngày</a></div>`; }
+function wxMapCard() { wxFetch(); return `<div class="card wxcard">${WXP.data ? wxLayerTabs() : ''}${WXP.data ? wxMap() : `<div class="wxmap wxskel" aria-hidden="true"></div>`}${wxStatus()}${WXP.data ? wxChips() : ''}<div class="grid2 mt"><a class="btn" href="#/weather">Dự báo 4 ngày</a><a class="btn pri" href="#/radar">Radar mưa</a></div></div>`; }
 
 /* --- Thẻ widget đầu trang chủ --- */
 const hubBg = h => h >= 5 && h < 11 ? 'linear-gradient(150deg,#1D4ED8,#0369A1)' : h >= 11 && h < 16 ? 'linear-gradient(150deg,#1E40AF,#0E7490)' : h >= 16 && h < 19 ? 'linear-gradient(150deg,#9A3412,#6D28D9)' : 'linear-gradient(150deg,#0F172A,#3730A3)';
@@ -134,9 +148,13 @@ function hubCard() {
     : WXP.loading ? '<div class="hub-sm" style="margin-top:12px">Đang tải thời tiết...</div>' : `<div class="hub-sm" style="margin-top:12px">${esc(WXP.err || 'Chưa có dữ liệu thời tiết.')} <button class="hub-link" data-a="wxRefresh">Tải lại</button></div>`;
   return `<section class="hub" style="background:${hubBg(now.getHours())}" aria-label="Đồng hồ, âm lịch và thời tiết">
   <div class="row"><button class="hub-city" data-a="hubCity" aria-label="Chọn khu vực thời tiết">${esc(c.n)} <span aria-hidden="true">▾</span></button><span class="sp"></span><a class="hub-link" href="#/weather">Bản đồ thời tiết ›</a></div>
-  <div class="hub-top">${hubClock(now)}<div class="hub-date"><b id="hub-d">${hubWd[now.getDay()]}, ${now.getDate()} tháng ${now.getMonth() + 1}</b><span id="hub-l">${l.d}/${l.m}${l.leap ? ' nhuận' : ''} Âm lịch · ${canChi(l.y)}</span></div></div>
-  ${wx}
+  <div class="hub-top">${hubClock(now)}<button class="hub-date" data-a="hubCal" aria-label="Xem lịch chi tiết hôm nay"><b id="hub-d">${hubWd[now.getDay()]}, ${now.getDate()} tháng ${now.getMonth() + 1}</b><span id="hub-l">${l.d}/${l.m}${l.leap ? ' nhuận' : ''} Âm lịch · ${canChi(l.y)}</span></button></div>
+  ${hubGio(now)}${wx}
   <ul class="hub-ev">${ev.map(e => `<li><i aria-hidden="true"></i><span class="sp">${esc(e.n)}</span><em>${e.lunar ? 'ÂL ' + e.al + ' · ' : ''}${e.ds}</em><b>${e.days === 0 ? 'Hôm nay' : e.days === 1 ? 'Ngày mai' : e.days + ' ngày'}</b></li>`).join('')}</ul></section>`;
+}
+function hubGio(now) {
+  const cc = dayCC(now), hs = HD[cc.chi % 6], cur = hourChi(now.getHours()), nowH = hs.includes(cur) ? cur : null, nxt = [...hs.filter(h => h > cur), ...hs.filter(h => h <= cur)].find(h => h !== nowH);
+  return `<div class="hub-gio"><span>Giờ hoàng đạo</span>${nowH !== null ? `<b class="now">${gioStr(nowH)} (đang)</b>` : ''}${nxt !== undefined ? `<b>${gioStr(nxt)}${nowH !== null ? ' (tiếp)' : ' (sắp tới)'}</b>` : ''}</div>`;
 }
 let hubDay = '';
 setInterval(() => {
@@ -145,6 +163,37 @@ setInterval(() => {
   if (t) { const hm = pad2(n.getHours()) + ':' + pad2(n.getMinutes()); if (t.textContent !== hm) t.textContent = hm; const s = document.getElementById('hub-s'); if (s) s.textContent = pad2(n.getSeconds()); }
   if (a) { const s = n.getSeconds(), m = n.getMinutes() + s / 60, h = (n.getHours() % 12) + m / 60, set = (id, deg) => { const e = document.getElementById(id); if (e) e.setAttribute('transform', `rotate(${deg} 60 60)`); }; set('ha-s', s * 6); set('ha-m', m * 6); set('ha-h', h * 30); }
 }, 1000);
+
+/* --- Radar mưa và mây (Leaflet tự lưu trong vendor/, nền CARTO/OSM, radar RainViewer) --- */
+const RD = { map: null, frames: [], layers: [], i: 0, timer: 0, playing: true, host: '', satLayer: null, satOn: false, err: '', st: 'load' };
+function radarLoad() { return new Promise((ok, no) => { if (window.L) return ok(); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'vendor/leaflet/leaflet.css'; document.head.appendChild(l); const s = document.createElement('script'); s.src = 'vendor/leaflet/leaflet.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+function radarShow(i) { if (!RD.layers.length) return; i = (i + RD.layers.length) % RD.layers.length; RD.layers.forEach((ly, k) => ly.setOpacity(k === i ? .72 : 0)); RD.i = i; const f = RD.frames[i], t = f ? new Date(f.time * 1000) : null, lb = document.getElementById('rd-t'), sl = document.getElementById('rd-s'); if (lb && t) lb.textContent = pad2(t.getHours()) + ':' + pad2(t.getMinutes()) + (i >= RD.nPast ? ' · dự báo' : ''); if (sl) sl.value = i; }
+function radarUi() { const b = document.getElementById('rd-p'), s = document.getElementById('rd-sat'); if (b) b.textContent = RD.playing ? 'Tạm dừng' : 'Phát'; if (s) { s.classList.toggle('on', RD.satOn); s.hidden = !RD.satLayer; } }
+async function radarInit() {
+  clearInterval(RD.timer); RD.map = null; RD.layers = []; RD.frames = []; RD.satLayer = null; RD.satOn = false; const el = document.getElementById('radar-map'); if (!el) return;
+  try { await radarLoad(); } catch (e) { el.innerHTML = '<div class="empty">Không tải được thư viện bản đồ.</div>'; return; }
+  if (!document.getElementById('radar-map')) return;
+  const map = L.map(el, { minZoom: 4, maxZoom: 9, zoomControl: true }).setView([16.2, 107.2], 5); RD.map = map;
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 9, attribution: '© OpenStreetMap · © CARTO · Radar: RainViewer' }).addTo(map);
+  const pin = (la, lo, html, cls, id) => { const m = L.marker([la, lo], { icon: L.divIcon({ className: '', html: `<div class="${cls}">${html}</div>`, iconSize: [0, 0] }), keyboard: false }).addTo(map); if (id) m.on('click', () => { WXP.city = id; wxSave(); toast('Đã chọn ' + wxCity().n); }); };
+  WX_CITIES.forEach(c => { const d = (WXP.data || {})[c.id]; if (d) pin(c.la, c.lo, r0(d.t) + '°', 'rdpill', c.id); });
+  pin(16.5, 112.0, 'Quần đảo Hoàng Sa<br>(Việt Nam)', 'rdlbl'); pin(10.0, 113.8, 'Quần đảo Trường Sa<br>(Việt Nam)', 'rdlbl');
+  try {
+    const r = await fetch('https://api.rainviewer.com/public/weather-maps.json'); if (!r.ok) throw 0; const j = await r.json(); RD.host = j.host || 'https://tilecache.rainviewer.com';
+    const past = ((j.radar || {}).past || []).slice(-8), now = ((j.radar || {}).nowcast || []).slice(0, 3); RD.frames = [...past, ...now]; RD.nPast = past.length;
+    if (!RD.frames.length) throw 0;
+    RD.layers = RD.frames.map(f => L.tileLayer(RD.host + f.path + '/256/{z}/{x}/{y}/2/1_1.png', { opacity: 0, maxNativeZoom: 7, maxZoom: 9, zIndex: 5 }).addTo(map));
+    const sat = (((j.satellite || {}).infrared) || []).slice(-1)[0]; if (sat) RD.satLayer = L.tileLayer(RD.host + sat.path + '/256/{z}/{x}/{y}/0/0_0.png', { opacity: .55, maxNativeZoom: 6, maxZoom: 9, zIndex: 3 });
+    const sl = document.getElementById('rd-s'); if (sl) { sl.max = RD.frames.length - 1; sl.disabled = false; } RD.st = 'ok'; radarShow(Math.max(0, RD.nPast - 1)); radarUi();
+    RD.timer = setInterval(() => { if (!document.getElementById('radar-map')) return clearInterval(RD.timer); if (RD.playing) radarShow(RD.i + 1); }, 800);
+  } catch (e) { RD.st = 'err'; const m = document.getElementById('rd-msg'); if (m) m.textContent = 'Không tải được dữ liệu radar. Cần có mạng, hoặc dịch vụ radar đang bận.'; }
+}
+function vRadar() {
+  return `${head('Radar mưa và mây', '#/weather')}<div class="card wxcard"><div id="radar-map" class="radar-map" role="application" aria-label="Bản đồ radar mưa Việt Nam"></div>
+  <div class="row mt"><button class="btn sm" id="rd-p" data-a="radarPlay">Tạm dừng</button><input id="rd-s" type="range" min="0" max="0" value="0" step="1" class="sp" aria-label="Thời điểm radar" disabled data-in="rdSlide"><b id="rd-t" style="min-width:92px;text-align:right">--:--</b></div>
+  <div class="row mt"><button class="btn sm" id="rd-sat" data-a="radarSat" hidden>Mây vệ tinh</button><span class="sp"></span><span class="sub rdleg"><i></i> Nhẹ → Mưa to</span></div><div class="sub mt" id="rd-msg">Màu xanh là mưa nhẹ, vàng đỏ là mưa to. Phóng to bằng hai ngón tay. Radar có thể thưa ở vùng núi và ngoài khơi.</div></div>
+  <div class="sub" style="text-align:center">Radar: RainViewer.com · Nền: OpenStreetMap, CARTO</div>`;
+}
 
 /* --- Trang thời tiết --- */
 function vWeather() {
@@ -155,11 +204,22 @@ function vWeather() {
     ${adv ? `<div class="hub-adv wxadv ${adv[0]}">${esc(adv[1])}</div>` : ''}
     <div class="wxdays">${(w.d || []).map((x, i) => `<div><b>${i === 0 ? 'Nay' : wd(x.tm)}</b>${wxIco(x.c, 1, 30)}<span>${r0(x.hi)}°<em>${r0(x.lo)}°</em></span><small>${r0(x.p)}%</small></div>`).join('')}</div></div>` : `<div class="card">${WXP.loading ? 'Đang tải thời tiết...' : esc(WXP.err || 'Chưa có dữ liệu.')}</div>`;
   const list = regions.map(r => `<h2>${esc(r)}</h2><div class="card" style="padding:4px 16px">${WX_CITIES.filter(x => x.r === r).map(x => { const d = (WXP.data || {})[x.id]; return d ? `<button class="wxrow" data-a="wxPick" data-c="${x.id}"><span class="sp"><b>${esc(x.n)}</b><em>${esc(WX_DESC(d.c))}</em></span>${wxIco(d.c, d.day, 26)}<b class="wxt" style="color:${wxCol(d.t)}">${r0(d.t)}°</b></button>` : ''; }).join('')}</div>`).join('');
-  return `${head('Thời tiết Việt Nam', '#/')}${cur}<div class="card wxcard">${WXP.data ? wxMap() : '<div class="wxmap wxskel" aria-hidden="true"></div>'}${WXP.data ? wxChips() : ''}</div>${wxStatus()}
+  return `${head('Thời tiết Việt Nam', '#/')}${cur}<div class="card wxcard">${WXP.data ? wxLayerTabs() : ''}${WXP.data ? wxMap() : '<div class="wxmap wxskel" aria-hidden="true"></div>'}${WXP.data ? wxChips() : ''}</div>${wxStatus()}<a class="btn pri block" href="#/radar" style="margin-bottom:10px">Radar mưa và mây trực tuyến</a>
   <div class="grid2"><button class="btn" data-a="wxRefresh">${WXP.loading ? 'Đang tải...' : 'Làm mới'}</button><button class="btn" data-a="wxLoc">Dùng vị trí của tôi</button></div>
   ${list}<div class="sub mt" style="text-align:center">Dữ liệu thời tiết: Open-Meteo.com. Bản đồ chỉ mang tính minh hoạ.${WXP.ts ? ' Cập nhật ' + pad2(new Date(WXP.ts).getHours()) + ':' + pad2(new Date(WXP.ts).getMinutes()) + '.' : ''}</div>`;
 }
 const HA = {
+  hubCal() {
+    const n = new Date(), l = lunarOf(n), cc = dayCC(n), mc = monthCC(l), hs = HD[cc.chi % 6], cur = hourChi(n.getHours());
+    modal(`<div class="row"><h3 class="sp">Lịch hôm nay</h3><button class="btn sm" data-a="closeModal">Đóng</button></div>
+    <div class="card mt"><b style="font-size:18px">${hubWd[n.getDay()]}, ${n.getDate()}/${n.getMonth() + 1}/${n.getFullYear()}</b><div class="sub">Âm lịch: ${l.d}/${l.m}${l.leap ? ' (nhuận)' : ''}/${l.y}</div>
+    <div class="grid2 mt"><div class="stat"><b>${CAN[cc.can]} ${CHI[cc.chi]}</b><span>Ngày</span></div><div class="stat"><b>${CAN[mc.can]} ${CHI[mc.chi]}</b><span>Tháng</span></div></div><div class="sub mt">Năm ${canChi(l.y)}</div></div>
+    <div class="card"><b>Giờ hoàng đạo hôm nay</b><div class="hdgrid">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(h => `<div class="${hs.includes(h) ? 'hd' : ''} ${h === cur ? 'cur' : ''}"><b>${CHI[h]}</b><span>${(h * 2 + 23) % 24}–${(h * 2 + 25) % 24}h</span></div>`).join('')}</div><div class="sub mt">Ô tô màu là giờ hoàng đạo theo ngày ${CHI[cc.chi]}. Thông tin mang tính tham khảo theo lịch truyền thống.</div></div>`);
+  },
+  wxLayer(el) { WXP.layer = el.dataset.l; wxSave(); rerender(); },
+  radarPlay() { RD.playing = !RD.playing; radarUi(); },
+  radarSat() { RD.satOn = !RD.satOn; if (RD.satLayer) { RD.satOn ? RD.satLayer.addTo(RD.map) : RD.map.removeLayer(RD.satLayer); } radarUi(); },
+  radarSlide(el) { RD.playing = false; radarShow(+el.value); radarUi(); },
   wxPick(el) { WXP.city = el.dataset.c; wxSave(); rerender(); },
   wxRefresh() { WXP.tryTs = 0; wxFetch(true); },
   hubClock() { WXP.clock = WXP.clock === 'an' ? 'dg' : 'an'; wxSave(); rerender(); },

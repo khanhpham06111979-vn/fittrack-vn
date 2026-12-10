@@ -121,3 +121,12 @@ h1{font-weight:800}
 .wxdays>div{background:var(--bg);border-radius:14px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}.wxdays em{font-style:normal;color:var(--mut);margin-left:4px}.wxdays small{color:var(--mut)}
 .wxrow{display:flex;width:100%;align-items:center;gap:10px;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 0;min-height:48px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}.wxrow:last-child{border-bottom:0}.wxrow em{display:block;font-style:normal;font-size:12px;color:var(--mut)}.wxt{font-size:17px;min-width:42px;text-align:right}
 .wxadv{color:var(--ink);margin-top:12px}.wxadv.good{background:color-mix(in srgb,#16a34a 16%,var(--card))}.wxadv.warn{background:color-mix(in srgb,#d97706 18%,var(--card))}.wxadv.bad{background:color-mix(in srgb,#dc2626 16%,var(--card))}
+.hub-date{background:none;border:0;color:#fff;font:inherit;text-align:left;padding:0;cursor:pointer;min-height:44px}
+.hub-gio{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:10px;font-size:12.5px}.hub-gio span{opacity:.85}.hub-gio b{background:#ffffff26;border-radius:99px;padding:3px 10px;font-weight:600}.hub-gio b.now{background:var(--acc);color:var(--acc-ink)}
+.hdgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}.hdgrid>div{border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;font-size:12px;color:var(--mut)}.hdgrid b{display:block;font-size:14px;color:var(--ink)}
+.hdgrid .hd{background:color-mix(in srgb,var(--acc) 30%,var(--card));border-color:transparent;color:var(--ink)}.hdgrid .cur{outline:2px solid var(--ink);outline-offset:1px}
+.radar-map{height:min(62vh,520px);min-height:340px;border-radius:18px;overflow:hidden;background:#0B3A66}
+.rdpill{transform:translate(-50%,-50%);background:#fff;color:#0F172A;border:2px solid #38BDF8;border-radius:99px;font:700 11px/1 system-ui,sans-serif;padding:4px 7px;white-space:nowrap;box-shadow:0 1px 4px #0006}
+.rdlbl{transform:translate(-50%,-50%);color:#E2E8F0;font:600 10px/1.25 system-ui,sans-serif;text-align:center;white-space:nowrap;text-shadow:0 1px 3px #000}
+.rdleg i{display:inline-block;width:70px;height:8px;border-radius:4px;vertical-align:middle;background:linear-gradient(90deg,#7dd3fc,#22c55e,#facc15,#ef4444,#a21caf)}
+#rd-s{padding:0;accent-color:var(--acc);height:28px;background:none;border:0}
