@@ -155,7 +155,7 @@ function vHome() {
   if (S.active) top += `<div class="banner"><b>Đang tập: ${esc(S.active.name)}</b><div class="sub">Bạn có buổi tập chưa hoàn thành.</div><a class="btn pri sm mt" href="#/workout">Tiếp tục</a></div>`;
   else if (nx) {
     const ds = daysSince(lastDoneOf(nx.id));
-    top += `<div class="card hero"><div class="sub">Gợi ý cho hôm nay</div><h3>${esc(nx.name)}</h3><div class="sub">${esc(nx.sub || '')} · ${nx.ex.length} bài · ${ds === null ? 'chưa tập lần nào' : ds === 0 ? 'đã tập hôm nay' : 'lần cuối ' + ds + ' ngày trước'}</div>
+    top += `<div class="card hero"><span class="hero-tag">Gợi ý cho hôm nay</span><h3>${esc(nx.name)}</h3><div class="sub">${esc(nx.sub || '')} · ${nx.ex.length} bài · ${ds === null ? 'chưa tập lần nào' : ds === 0 ? 'đã tập hôm nay' : 'lần cuối ' + ds + ' ngày trước'}</div>
     <div class="row mt"><button class="btn" data-a="start" data-id="${nx.id}">Bắt đầu</button><a class="btn" href="#/train" style="background:transparent;color:var(--acc-ink);border:1px solid var(--acc-ink)">Chọn buổi khác</a></div></div>`;
   }
   return `<div class="sub">${hi}${p.name ? ', ' + esc(p.name) : ''}</div><h1>Hôm nay</h1>${hubCard()}${top}
@@ -179,7 +179,7 @@ function todayCard() {
   ${row(ss.length, 'Tập tạ', ss.map(x => `${esc(x.name)} lúc ${tm(x.date)} · ${Math.round(x.dur / 60)} phút · ${Math.round(x.vol)} kg tổng tạ`).join('<br>') || 'Chưa có buổi nào hôm nay')}
   ${row(fs.length, 'Ăn uống', fs.length ? `${fs.length} món · ${Math.round(ft.k)} kcal · ${Math.round(ft.p)}g đạm<br>${meals}` : 'Chưa ghi món nào')}
   ${row(wt > 0, 'Nước uống', wt ? wt + ' ml' : 'Chưa ghi')}
-  ${row(cs.length, 'Cardio', cs.map(x => (x.km ? round(x.km, 1) + ' km · ' : '') + x.min + ' phút').join(', ') || 'Chưa ghi')}
+  ${row(cs.length, 'Cardio · đi bộ · chạy', cs.length ? cs.map(x => ({ run: '🏃 Chạy', walk: '🚶 Đi bộ', cycle: '🚴 Đạp xe' }[x.type] || '🏅 Cardio') + ' ' + (x.km ? round(x.km, 2) + ' km · ' : '') + x.min + ' phút' + (x.steps ? ' · ' + x.steps.toLocaleString('vi-VN') + ' bước' : '')).join('<br>') : (() => { const l = S.cardio.filter(x => !x.demo).sort((a, b) => b.date - a.date)[0]; return l ? 'Hôm nay chưa ghi. Gần nhất: ' + fmtD(new Date(l.date)) + ' · ' + (l.km ? round(l.km, 2) + ' km · ' : '') + l.min + ' phút' : 'Chưa ghi'; })())}
   ${row(bd.length, 'Cân nặng', bd.length ? bd.map(x => x.weight ? x.weight + ' kg' : 'đã đo').join(', ') : 'Chưa cân hôm nay')}
   ${SY.token ? `<div class="sub" style="padding:8px 0">☁️ Đồng bộ GitHub: ${esc(SY.last ? 'lần cuối ' + new Date(SY.last).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'chưa đồng bộ')}</div>` : ''}</div>`;
 }
