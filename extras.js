@@ -85,13 +85,14 @@ function recapCanvas(d) {
   const T = (t, px, py, sz, col, w = 'bold', al = 'left') => { x.font = `${w} ${sz}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`; x.fillStyle = col; x.textAlign = al; x.fillText(t, px, py); };
   const who = (typeof CL !== 'undefined' && CL.nick) || (S.profile.name || '').trim() || 'Thành viên My Gym Home';
   T('MY GYM HOME', 70, 120, 40, ac); T('Tổng kết tháng ' + (d.m + 1) + '/' + d.y, 70, 230, 76, '#fff'); T(who.slice(0, 28), 70, 300, 44, '#9aa6b8', 'normal');
-  const o = d.o, tile = (i, ico, val, lab) => { const px = 70 + (i % 2) * 480, py = 370 + Math.floor(i / 2) * 290; x.fillStyle = '#ffffff12'; x.beginPath(); x.roundRect(px, py, 460, 260, 36); x.fill(); T(ico, px + 40, py + 90, 56, '#fff', 'normal'); T(String(val), px + 40, py + 185, 70, ac); T(lab, px + 40, py + 235, 32, '#9aa6b8', 'normal'); };
+  const o = d.o, tile = (i, ico, val, lab) => { const px = 70 + (i % 2) * 480, py = 350 + Math.floor(i / 2) * 250; x.fillStyle = '#ffffff12'; x.beginPath(); x.roundRect(px, py, 460, 226, 32); x.fill(); T(ico, px + 36, py + 76, 48, '#fff', 'normal'); T(String(val), px + 36, py + 154, 64, ac); T(lab, px + 36, py + 202, 30, '#9aa6b8', 'normal'); };
   tile(0, '🏋️', o.s, 'buổi tập tạ'); tile(1, '🏗️', o.v >= 1000 ? round(o.v / 1000, 1).toLocaleString('vi-VN') + ' tấn' : o.v + ' kg', 'khối lượng tạ');
   tile(2, '🏃', round(o.km, 1).toLocaleString('vi-VN') + ' km', 'đi bộ, chạy, đạp xe'); tile(3, '👟', o.st.toLocaleString('vi-VN'), 'bước chân');
   tile(4, '📅', (o.d || 0) + ' ngày', 'ngày có hoạt động'); tile(5, '🏆', d.prs, 'bài đạt kỷ lục mới');
-  let y = 1050; if (d.top) { T('Bài tập nhiều nhất: ' + d.top.slice(0, 30), 70, y, 40, '#fff', 'normal'); y += 70; }
-  if (d.dw !== null) T((d.dw > 0 ? '+' : '') + d.dw + ' kg cân nặng trong tháng', 70, y, 40, '#fff', 'normal');
-  T('Tập luyện mỗi ngày, tiến bộ mỗi tháng', 70, 1280, 34, '#9aa6b8', 'normal'); return c;
+  const fit = (t, mx, sz) => { x.font = `normal ${sz}px system-ui,sans-serif`; while (t.length > 4 && x.measureText(t).width > mx) t = t.slice(0, -2); return t; };
+  let y = 1140; if (d.top) { const nm = d.top.replace(/\s*\(.*$/, ''); T('Bài nhiều nhất:', 70, y, 32, '#9aa6b8', 'normal'); const f = fit(nm, 940, 40); T(f + (f.length < nm.length ? '…' : ''), 70, y + 52, 40, '#fff', 'normal'); y += 100; }
+  if (d.dw !== null) T((d.dw > 0 ? '+' : '') + String(d.dw).replace('.', ',') + ' kg cân nặng trong tháng', 70, y - (d.top ? 0 : 52) + 0, 36, '#fff', 'normal');
+  T('Tập luyện mỗi ngày, tiến bộ mỗi tháng', 70, 1326, 28, '#9aa6b8', 'normal'); return c;
 }
 let RC = null;
 function recapOpen(off) {
