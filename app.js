@@ -132,7 +132,7 @@ const NAV = [['#/', 'Home', '<svg viewBox="0 0 24 24" width="24" height="24" fil
 function drawNav(route) {
   $('#nav').hidden = route.startsWith('/welcome');
   const key = route.split('/')[1] || 'Home';
-  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', about: 'profile', gout: 'profile', club: 'profile', weather: 'Home', radar: 'Home', scan: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
+  const map = { workout: 'train', routine: 'train', cardio: 'train', exercises: 'train', body: 'progress', health: 'profile', report: 'progress', sleep: 'Home', subs: 'food', track: 'profile', about: 'profile', tools: 'train', gout: 'profile', club: 'profile', weather: 'Home', radar: 'Home', scan: 'food', next: 'food', adapt: 'food', interval: 'train', c25k: 'train', program: 'train', window: 'food', doctor: 'profile' };
   const cur = map[key] || key;
   $('#nav').innerHTML = NAV.map(([h, k, ic, lb]) => `<a href="${h}" class="${cur === k ? 'on' : ''}"><span class="ic">${ic}</span>${lb}</a>`).join('');
 }
@@ -797,10 +797,10 @@ function vProgress() {
   let lift = '';
   if (progEx) {
     const ex = exOf(progEx), pts = S.sessions.filter(s => s.exs.some(e => e.id === progEx)).map(s => { const e = s.exs.find(x => x.id === progEx); return { x: fmtD(s.date), y: round(Math.max(...e.sets.map(z => ex.type === 'time' ? z.r : e1rm(z.w, z.r))), 1) }; });
-    lift = `<select data-in="progEx">${used.map(id => `<option value="${id}" ${id === progEx ? 'selected' : ''}>${esc(exOf(id).name)}</option>`).join('')}</select><div class="sub mt">${ex.type === 'time' ? 'Thời gian tốt nhất mỗi buổi (giây)' : 'Sức mạnh ước tính (1RM) mỗi buổi, kg'}</div>${lineChart(pts)}`;
+    lift = `<select data-in="progEx">${used.map(id => `<option value="${id}" ${id === progEx ? 'selected' : ''}>${esc(exOf(id).name)}</option>`).join('')}</select><div class="sub mt">${ex.type === 'time' ? 'Thời gian tốt nhất mỗi buổi (giây)' : 'Sức mạnh ước tính (1RM) mỗi buổi, kg'}</div>${lineChart(pts)}${vRepPR(progEx)}`;
   } else lift = '<div class="empty">Hoàn thành vài buổi tập để xem tiến bộ từng bài.</div>';
   return `${head('Tiến độ')}<div class="grid3"><div class="stat"><b>${t}</b><span>Buổi tạ</span></div><div class="stat"><b>${round(tv / 1000, 1)}t</b><span>Tổng tạ</span></div><div class="stat"><b>${round(km, 1)}</b><span>Km đã chạy</span></div></div>
-  <div class="grid2 mt"><a class="btn" href="#/body">⚖️ Cân nặng & số đo</a><a class="btn" href="#/cardio">🏃 Cardio</a></div><div class="grid2 mt"><a class="btn" href="#/report">📊 Báo cáo tuần</a><a class="btn" href="#/health">🩺 Sức khoẻ</a></div><div class="grid2 mt"><a class="btn" href="#/sleep">😴 Giấc ngủ</a><a class="btn" href="#/subs">☕🍺 Caffeine, rượu bia</a></div>
+  <div class="grid2 mt"><button class="btn" data-a="rcOpen" data-o="0">🗓️ Tổng kết tháng</button><a class="btn" href="#/tools">🧮 Máy tính tạ</a></div><div class="grid2 mt"><a class="btn" href="#/body">⚖️ Cân nặng & số đo</a><a class="btn" href="#/cardio">🏃 Cardio</a></div><div class="grid2 mt"><a class="btn" href="#/report">📊 Báo cáo tuần</a><a class="btn" href="#/health">🩺 Sức khoẻ</a></div><div class="grid2 mt"><a class="btn" href="#/sleep">😴 Giấc ngủ</a><a class="btn" href="#/subs">☕🍺 Caffeine, rượu bia</a></div>
   ${vInsights()}
   ${vHeat()}${vMuscle()}<h2>Số buổi tạ mỗi tuần</h2><div class="card">${barChart(cnt)}</div><h2>Khối lượng tạ mỗi tuần (tấn)</h2><div class="card">${barChart(vol)}</div><h2>Tiến bộ theo bài</h2><div class="card">${lift}</div>${vTiming()}`;
 }
@@ -2187,7 +2187,7 @@ function render() {
     case '': html = vHome(); break; case 'train': html = vTrain(); break; case 'workout': html = vWorkout(); break;
     case 'routine': html = vRoutine(b); break; case 'cardio': html = vCardio(); break; case 'body': html = vBody(); break;
     case 'food': html = vFood(); break; case 'progress': html = vProgress(); break; case 'exercises': html = vExercises(); break;
-    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'club': html = vClub(b); break; case 'weather': html = vWeather(); break; case 'radar': html = vRadar(); break; case 'about': html = vAbout(b); break; case 'scan': html = vScan(); break; case 'report': html = vReport(b); break; default: html = vHome();
+    case 'profile': html = vProfile(); break; case 'health': html = vHealth(); break; case 'sleep': html = vSleep(); break; case 'welcome': html = vWelcome(); break; case 'next': html = vNext(); break; case 'interval': html = vInterval(); break; case 'c25k': html = vC25k(); break; case 'program': html = vProgram(); break; case 'adapt': html = vAdapt(); break; case 'window': html = vWindow(); break; case 'doctor': html = vDoctor(); break; case 'subs': html = vSubs(); break; case 'track': html = vTrack(); break; case 'gout': html = vGout(); break; case 'club': html = vClub(b); break; case 'weather': html = vWeather(); break; case 'radar': html = vRadar(); break; case 'about': html = vAbout(b); break; case 'tools': html = vTools(); break; case 'scan': html = vScan(); break; case 'report': html = vReport(b); break; default: html = vHome();
   }
   if (html !== '') { $('#app').innerHTML = html; window.scrollTo(0, 0); if (a === 'body') loadPhotos(); if (a === 'health') loadDocs(); if (a === 'radar') radarInit(); }
   drawNav(route); trkTick();
