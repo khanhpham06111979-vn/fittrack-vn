@@ -64,7 +64,9 @@ function vcSay(text) {
   const s = vcSyn(); if (!s || !VC.speak) return false; s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'vi-VN'; const v = vcPick(); if (v) u.voice = v; u.pitch = Math.max(0.1, Math.min(2, VC.pitch)); u.rate = Math.max(0.5, Math.min(1.5, VC.rate));
   u.onend = u.onerror = () => { const b = document.getElementById('vc-stop'); if (b) b.hidden = true; }; s.speak(u); const b = document.getElementById('vc-stop'); if (b) b.hidden = false; return true;
 }
-let vcRec = null;
+let vcRec = null, vcUnl = false;
+const vcIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), vcSaf = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent) || vcIOS, vcStand = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches && vcIOS);
+function vcUnlock() { const s = vcSyn(); if (vcUnl || !s) return; vcUnl = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'vi-VN'; s.speak(u); } catch (e) { } }
 function vcStopAll() { try { if (vcRec) { vcRec.onend = null; vcRec.abort(); } } catch (e) { } vcRec = null; try { const s = vcSyn(); if (s) s.cancel(); } catch (e) { } }
 const vcSet = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
 
@@ -82,37 +84,39 @@ const VA = {
   vcOpen() {
     const sr = window.SpeechRecognition || window.webkitSpeechRecognition, vs = vcVoices();
     modal(`<h3>🎤 Hỏi nhanh thời tiết</h3>
-    <div class="sub" id="vc-st">${sr ? 'Bấm micro rồi nói, ví dụ: “Thời tiết miền Trung ngày mai thế nào?”' : 'Trình duyệt này chưa hỗ trợ nhận giọng nói. Hãy gõ câu hỏi ở ô bên dưới.'}</div>
-    ${sr ? '<button class="btn pri block mt" id="vc-mic" data-a="vcListen">🎤 Bấm để nói</button>' : ''}
-    <div class="row mt" style="gap:8px"><input id="vc-in" placeholder="Hoặc gõ: thời tiết Hà Nội" aria-label="Câu hỏi" style="flex:1"><button class="btn" data-a="vcSend">Hỏi</button></div>
+    <div class="sub" id="vc-st">${vcStand ? 'Khi mở từ biểu tượng ngoài màn hình chính, iPhone không cho app nhận giọng nói trực tiếp. Hãy bấm biểu tượng micro trên bàn phím (Đọc chính tả) để nói vào ô bên dưới rồi bấm Hỏi, hoặc mở trang bằng Safari để dùng nút micro.' : sr ? 'Bấm micro rồi nói, ví dụ: “Thời tiết miền Trung ngày mai thế nào?”' + (vcIOS ? ' Hoặc dùng micro trên bàn phím để đọc chính tả vào ô bên dưới.' : '') : 'Trình duyệt này chưa hỗ trợ nhận giọng nói. ' + (vcIOS ? 'Hãy bấm biểu tượng micro trên bàn phím (Đọc chính tả) rồi bấm Hỏi, hoặc gõ câu hỏi.' : 'Hãy gõ câu hỏi ở ô bên dưới.')}</div>
+    ${sr && !vcStand ? '<button class="btn pri block mt" id="vc-mic" data-a="vcListen">🎤 Bấm để nói</button>' : ''}
+    <div class="row mt" style="gap:8px"><input id="vc-in" placeholder="Hoặc gõ: thời tiết Hà Nội" aria-label="Câu hỏi" enterkeyhint="send" autocomplete="off" lang="vi" style="flex:1"><button class="btn" data-a="vcSend">Hỏi</button></div>
     <div class="days mt">${['Hà Nội', 'TP.HCM', 'Miền Trung ngày mai', 'Tây Nguyên có mưa không', 'Cả nước'].map(q => `<button class="btn sm" data-a="vcQ" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div id="vc-box" class="mt"></div>
     <details class="mt"><summary class="sub" style="cursor:pointer">Giọng đọc</summary><label style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" style="width:auto" data-vc="speak" ${VC.speak ? 'checked' : ''}> Đọc to câu trả lời</label>
       <label>Giọng${vs.length ? '' : ' (máy chưa có giọng tiếng Việt, sẽ dùng giọng mặc định)'}</label><select data-vc="voice"><option value="">Tự chọn giọng nam nếu có</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === VC.voice ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
       <label>Độ trầm: <b id="vc-pv">${VC.pitch.toFixed(2)}</b> (thấp hơn là trầm hơn)</label><input type="range" min="0.3" max="1.2" step="0.05" value="${VC.pitch}" data-vc="pitch" style="width:100%">
       <label>Tốc độ: <b id="vc-rv">${VC.rate.toFixed(2)}</b></label><input type="range" min="0.6" max="1.3" step="0.05" value="${VC.rate}" data-vc="rate" style="width:100%">
-      <button class="btn sm mt" data-a="vcTest">Nghe thử</button><div class="sub mt">Giọng nam hay nữ do hệ điều hành của máy quyết định. Nếu chỉ có giọng nữ, hạ độ trầm xuống sẽ nghe trầm hơn.</div></details>
+      <button class="btn sm mt" data-a="vcTest">Nghe thử</button><div class="sub mt">Giọng nam hay nữ do hệ điều hành của máy quyết định (iPhone và Mac thường chỉ có giọng tiếng Việt nữ, có thể tải thêm tại Cài đặt > Trợ năng > Nội dung được đọc > Giọng nói). Nếu chỉ có giọng nữ, hạ độ trầm xuống sẽ nghe trầm hơn.</div></details>
     <div class="sub mt">Khi nói, trình duyệt (Chrome, Edge, Safari) có thể gửi âm thanh tới máy chủ của hãng để nhận dạng. App không lưu âm thanh. Gõ câu hỏi thì không gửi gì.</div>
     <button class="btn block mt" data-a="closeModal">Đóng</button>`);
   },
-  vcSend() { const i = document.getElementById('vc-in'); if (i) vcAsk(i.value); },
-  vcQ(el) { const i = document.getElementById('vc-in'); if (i) i.value = el.dataset.q; vcAsk(el.dataset.q); },
+  vcSend() { vcUnlock(); const i = document.getElementById('vc-in'); if (i) vcAsk(i.value); },
+  vcQ(el) { vcUnlock(); const i = document.getElementById('vc-in'); if (i) i.value = el.dataset.q; vcAsk(el.dataset.q); },
   vcReplay() { if (VCL) vcSay(VCL); }, vcStopSay() { const s = vcSyn(); if (s) s.cancel(); const b = document.getElementById('vc-stop'); if (b) b.hidden = true; },
   vcTest() { vcSay('Xin chào, đây là giọng đọc thời tiết của My Gym Home.'); },
   vcListen() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast('Trình duyệt chưa hỗ trợ nhận giọng nói');
+    vcUnlock(); const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast('Trình duyệt chưa hỗ trợ nhận giọng nói');
     if (vcRec) { try { vcRec.stop(); } catch (e) { } return; } try { const s = vcSyn(); if (s) s.cancel(); } catch (e) { }
-    const r = vcRec = new SR(); r.lang = 'vi-VN'; r.interimResults = true; r.maxAlternatives = 1; let fin = '', got = false;
+    const r = vcRec = new SR(); r.lang = 'vi-VN'; r.interimResults = true; r.maxAlternatives = 1; let fin = '', got = false, last = '';
     const btn = document.getElementById('vc-mic'); if (btn) btn.textContent = '🔴 Đang nghe... (bấm để dừng)'; vcSet('vc-st', 'Đang nghe, hãy nói...');
-    r.onresult = ev => { let tx = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { tx += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = tx; } got = true; const i = document.getElementById('vc-in'); if (i) i.value = fin || tx; };
-    r.onerror = ev => { const m = { 'not-allowed': 'Chưa được cho phép dùng micro. Hãy bật quyền micro cho trang này.', 'service-not-allowed': 'Trình duyệt chặn nhận giọng nói. Hãy gõ câu hỏi.', 'no-speech': 'Không nghe thấy giọng nói, hãy thử lại.', 'network': 'Nhận giọng nói cần có mạng.', 'audio-capture': 'Không tìm thấy micro.' }; vcSet('vc-st', m[ev.error] || 'Không nhận được giọng nói, hãy thử lại hoặc gõ câu hỏi.'); };
-    r.onend = () => { vcRec = null; const b = document.getElementById('vc-mic'); if (b) b.textContent = '🎤 Bấm để nói'; const i = document.getElementById('vc-in'); const t = fin || (i && got ? i.value : ''); if (t) { vcSet('vc-st', 'Đã nghe xong.'); vcAsk(t); } };
+    r.onresult = ev => { let tx = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { tx += ev.results[i][0].transcript; if (ev.results[i].isFinal) fin = tx; } got = true; last = tx; const i = document.getElementById('vc-in'); if (i) i.value = fin || tx; };
+    r.onerror = ev => { const m = { 'not-allowed': vcSaf ? 'Chưa được phép dùng micro. Trên iPhone: Cài đặt > Safari > Micro > Cho phép, và bật Cài đặt > Cài đặt chung > Bàn phím > Bật Đọc chính tả.' : 'Chưa được cho phép dùng micro. Hãy bật quyền micro cho trang này.', 'service-not-allowed': vcSaf ? 'Safari chưa được bật nhận giọng nói. Vào Cài đặt > Cài đặt chung > Bàn phím > bật Đọc chính tả (và Siri), hoặc gõ câu hỏi.' : 'Trình duyệt chặn nhận giọng nói. Hãy gõ câu hỏi.', 'no-speech': 'Không nghe thấy giọng nói, hãy thử lại.', 'network': 'Nhận giọng nói cần có mạng.', 'audio-capture': 'Không tìm thấy micro.' }; vcSet('vc-st', m[ev.error] || 'Không nhận được giọng nói, hãy thử lại hoặc gõ câu hỏi.'); };
+    r.onend = () => { vcRec = null; const b = document.getElementById('vc-mic'); if (b) b.textContent = '🎤 Bấm để nói'; const i = document.getElementById('vc-in'); const t = fin || last; if (t) { vcSet('vc-st', 'Đã nghe xong.'); vcAsk(t); } };
     try { r.start(); } catch (e) { vcRec = null; vcSet('vc-st', 'Không bật được micro, hãy thử lại.'); }
   }
 };
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'vc-in') { e.preventDefault(); vcAsk(e.target.value); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'vc-in') { e.preventDefault(); vcUnlock(); vcAsk(e.target.value); } });
 document.addEventListener('change', e => { const el = e.target; if (!el.dataset || !el.dataset.vc) return; const k = el.dataset.vc; if (k === 'speak') VC.speak = el.checked; else if (k === 'voice') VC.voice = el.value; else VC[k] = +el.value; vcSave(); });
 document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.vc) return; if (el.dataset.vc === 'pitch') { VC.pitch = +el.value; vcSet('vc-pv', VC.pitch.toFixed(2)); } if (el.dataset.vc === 'rate') { VC.rate = +el.value; vcSet('vc-rv', VC.rate.toFixed(2)); } vcSave(); });
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-a="closeModal"]')) vcStopAll(); }, true);
 window.addEventListener('hashchange', vcStopAll);
 if (window.speechSynthesis) { try { speechSynthesis.getVoices(); } catch (e) { } }
+
+if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { const sel = document.querySelector('select[data-vc="voice"]'); if (sel && sel.options.length <= 1) { vcVoices().forEach(v => { const o = document.createElement('option'); o.value = v.name; o.textContent = v.name; sel.appendChild(o); }); } });

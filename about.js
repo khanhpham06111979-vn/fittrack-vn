@@ -21,7 +21,7 @@ function vAbout(sub) {
 <ul>
 <li><b>Cộng đồng (Firebase):</b> khi bạn đăng nhập và bật chia sẻ, chỉ gửi biệt danh, biểu tượng và số liệu tổng hợp theo tuần/tháng (số buổi, khối lượng, bước, km, chuỗi ngày). Không gửi bữa ăn, cân nặng, xét nghiệm, thuốc, rượu bia hay ảnh. Bạn có thể tắt chia sẻ và rời nhóm bất cứ lúc nào.</li>
 <li><b>Thời tiết và radar:</b> app tải dữ liệu từ Open-Meteo, RainViewer và CARTO. Các dịch vụ này thấy địa chỉ IP của bạn. Vị trí GPS chỉ dùng khi bạn bấm "Dùng vị trí của tôi" và chỉ lưu trên máy.</li>
-<li><b>Hỏi thời tiết bằng giọng nói:</b> khi bạn bấm micro, trình duyệt (Chrome, Edge, Safari) có thể gửi âm thanh tới máy chủ của hãng để nhận dạng giọng nói. App không lưu âm thanh. Gõ câu hỏi thì không gửi gì. Giọng đọc câu trả lời do chính thiết bị tạo ra.</li>
+<li><b>Hỏi thời tiết bằng giọng nói:</b> khi bạn bấm micro (hoặc dùng Đọc chính tả của bàn phím), trình duyệt (Chrome, Edge, Safari) hoặc hệ điều hành có thể gửi âm thanh tới máy chủ của hãng để nhận dạng giọng nói. App không lưu âm thanh. Gõ câu hỏi thì không gửi gì. Giọng đọc câu trả lời do chính thiết bị tạo ra.</li>
 <li><b>Quét ảnh món ăn bằng AI:</b> ảnh được gửi tới nhà cung cấp AI bạn chọn, bằng khoá API của chính bạn. Khoá lưu trên máy bạn.</li>
 <li><b>Đồng bộ qua GitHub:</b> dữ liệu sao lưu vào Gist riêng tư của tài khoản GitHub bạn, bằng token của bạn.</li>
 <li><b>Khôi phục khoá bằng Gmail:</b> dùng Google Identity Services để xác nhận địa chỉ Gmail, không gửi dữ liệu sức khoẻ.</li>
