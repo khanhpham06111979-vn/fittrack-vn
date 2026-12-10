@@ -79,8 +79,9 @@ function vcOnline(text) {
     if (my !== vcQueue) return; if (i >= parts.length) return hide();
     const a = vcAud = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=' + encodeURIComponent(parts[i++]));
     a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false; a.playbackRate = rate; a.onended = next;
-    a.onerror = () => { if (my === vcQueue) { hide(); vcSet('vc-st', 'Không tải được giọng đọc trực tuyến. Hãy kiểm tra mạng, hoặc cài giọng tiếng Việt cho Windows (xem mục Giọng đọc).'); } };
-    const p = a.play(); if (p && p.catch) p.catch(() => { if (my === vcQueue) { hide(); vcSet('vc-st', 'Trình duyệt chặn phát âm thanh. Bấm “Nghe lại” để đọc.'); } });
+    const fail = (blocked) => { if (my !== vcQueue) return; hide(); vcSet('vc-st', blocked ? 'Trình duyệt chặn tự phát âm thanh. Bấm “Nghe lại” để đọc.' : 'Giọng đọc trực tuyến không tải được (mạng, hoặc dịch vụ đã chặn hay ngừng). Hãy cài giọng tiếng Việt cho Windows (xem mục Giọng đọc), hoặc đọc chữ trên màn hình.'); };
+    a.onerror = () => fail(false);
+    const p = a.play(); if (p && p.catch) p.catch(e => fail(e && e.name === 'NotAllowedError'));
   };
   next(); const b = document.getElementById('vc-stop'); if (b) b.hidden = false; return true;
 }
@@ -113,7 +114,7 @@ function vcVoiceList() {
   return `<div class="sub mt">Giọng tiếng Việt có trên ${esc(vcBrName)}: bấm “Nghe” để thử, bấm “Chọn” để dùng.</div>` + vs.map(v => `<div class="item" style="padding:8px 0"><div class="sp"><b style="font-size:14px">${esc(v.name.replace(/^(Microsoft|Google) /, '$1 '))}</b><div class="sub">${vcTag(v)}${cur && cur.name === v.name ? ' · đang dùng' : ''}</div></div><button class="btn sm" data-a="vcHear" data-v="${esc(v.name)}">Nghe</button><button class="btn sm ${cur && cur.name === v.name ? 'pri' : ''}" data-a="vcChoose" data-v="${esc(v.name)}">${cur && cur.name === v.name && C.voice === v.name ? 'Đã chọn' : 'Chọn'}</button></div>`).join('') + `<button class="btn sm mt" data-a="vcAuto">Tự chọn giọng nam tốt nhất</button>`;
 }
 function vcHelp() {
-  if (vcBr === 'coccoc') return 'Cốc Cốc dùng giọng của Windows. Để có giọng nam/nữ tiếng Việt ngay trên máy: Cài đặt Windows > Thời gian và ngôn ngữ > Ngôn ngữ và khu vực > thêm Tiếng Việt (chọn Chuyển văn bản thành giọng nói), hoặc mục Giọng nói > Thêm giọng nói, rồi khởi động lại Cốc Cốc. Cốc Cốc thường không có nhận giọng nói của Google, hãy gõ câu hỏi hoặc bấm Win+H để đọc chính tả vào ô câu hỏi.';
+  if (vcBr === 'coccoc') return 'Cốc Cốc dùng giọng của Windows. Để có giọng nam/nữ tiếng Việt ngay trên máy: Cài đặt Windows > Thời gian và ngôn ngữ > Ngôn ngữ và khu vực > thêm Tiếng Việt (chọn Chuyển văn bản thành giọng nói), hoặc mục Giọng nói > Thêm giọng nói, rồi khởi động lại Cốc Cốc. Nếu Windows báo lỗi 0x800F0950 khi tải: thử bật Windows Update, tắt kết nối đo mức dùng (metered), khởi động lại máy, hoặc cài bằng lệnh DISM (xem hướng dẫn của tôi trong cuộc trò chuyện). Cốc Cốc thường không có nhận giọng nói của Google, hãy gõ câu hỏi hoặc bấm Win+H để đọc chính tả vào ô câu hỏi.';
   if (vcBr === 'safari' || vcOS === 'ios') return 'Trên iPhone và Mac thường chỉ có giọng nữ. Tải thêm giọng tại Cài đặt > Trợ năng > Nội dung được đọc > Giọng nói > Tiếng Việt. Độ trầm có tác dụng với giọng của Safari.';
   if (vcBr === 'edge') return 'Edge có giọng nam “NamMinh” rất tự nhiên (cần mạng). Giọng tự nhiên qua mạng thường bỏ qua độ trầm.';
   if (vcBr === 'chrome' && vcOS === 'android' || vcBr === 'samsung') return 'Android dùng giọng của dịch vụ Chuyển văn bản thành giọng nói. Có thể tải thêm giọng tại Cài đặt > Quản lý chung > Chuyển văn bản thành giọng nói.';
