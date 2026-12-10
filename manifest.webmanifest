@@ -1,6 +1,6 @@
 {
-  "name": "FitTrack VN",
-  "short_name": "FitTrack",
+  "name": "My Gym Home",
+  "short_name": "My Gym Home",
   "description": "Nhật ký tập luyện, chạy bộ, cân nặng và dinh dưỡng. Riêng tư, chạy offline.",
   "start_url": "./",
   "scope": "./",

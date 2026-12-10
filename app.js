@@ -1,4 +1,4 @@
-/* FitTrack VN — nhật ký tập luyện, chạy bộ, cân nặng, dinh dưỡng. Dữ liệu lưu trên máy (localStorage). */
+/* My Gym Home — nhật ký tập luyện, chạy bộ, cân nặng, dinh dưỡng. Dữ liệu lưu trên máy (localStorage). */
 'use strict';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -187,7 +187,7 @@ const wlDefaultPacks = sex => sex === 'f' ? ['home', 'yoga', 'cardio'] : ['weigh
 function vWelcome() {
   if (!WL) WL = { name: '', sex: 'f', age: 35, height: 160, weight: 55, goalWeight: 0, goal: 'recomp', activity: 1.375, weeklyGoal: 3, noSugar: false, packs: wlDefaultPacks('f'), touched: false };
   const w = WL, f = (lb, k) => `<div><label>${lb}</label><input data-in="wl" data-f="${k}" inputmode="decimal" value="${esc(w[k] || '')}"></div>`;
-  return `<h1>Chào mừng đến FitTrack 👋</h1><div class="sub">Thiết lập nhanh một lần, mọi thứ đều chỉnh lại được sau. Dữ liệu của bạn nằm riêng trên thiết bị này, không lẫn với người khác.</div>
+  return `<h1>Chào mừng đến My Gym Home 👋</h1><div class="sub">Thiết lập nhanh một lần, mọi thứ đều chỉnh lại được sau. Dữ liệu của bạn nằm riêng trên thiết bị này, không lẫn với người khác.</div>
   <h2>Về bạn</h2><div class="card"><label>Tên</label><input data-in="wl" data-f="name" data-s="1" value="${esc(w.name)}" placeholder="Tên của bạn">
   <div class="grid2"><div><label>Giới tính</label><select data-in="wl" data-f="sex" data-s="1"><option value="f" ${w.sex === 'f' ? 'selected' : ''}>Nữ</option><option value="m" ${w.sex === 'm' ? 'selected' : ''}>Nam</option></select></div>${f('Tuổi', 'age')}</div>
   <div class="grid3">${f('Cao (cm)', 'height')}${f('Nặng (kg)', 'weight')}${f('Mục tiêu (kg)', 'goalWeight')}</div>
@@ -1620,8 +1620,8 @@ function clCardCanvas(st, per) {
   const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#0f1115'); g.addColorStop(1, '#1c2330'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
   x.fillStyle = ac; x.fillRect(0, 0, 1080, 16); x.textBaseline = 'alphabetic';
   const T = (t, px, py, sz, col, w = 'bold', al = 'left') => { x.font = `${w} ${sz}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`; x.fillStyle = col; x.textAlign = al; x.fillText(t, px, py); };
-  const who = CL.nick || (S.profile.name || '').trim() || 'Thành viên FitTrack';
-  T('FITTRACK VN', 70, 120, 40, ac); T(`${CL.emo} ${who}`.slice(0, 26), 70, 230, 76, '#ffffff');
+  const who = CL.nick || (S.profile.name || '').trim() || 'Thành viên My Gym Home';
+  T('MY GYM HOME', 70, 120, 40, ac); T(`${CL.emo} ${who}`.slice(0, 26), 70, 230, 76, '#ffffff');
   const lbl = per === 'm' ? 'Tháng ' + st.mo.slice(5) + '/' + st.mo.slice(0, 4) : 'Tuần ' + fmtD(st.w0) + ' – ' + fmtD(st.w0 + 6 * DAY); T(lbl, 70, 300, 44, '#9aa6b8', 'normal');
   const tile = (i, ico, val, lab) => { const px = 70 + (i % 2) * 480, py = 370 + Math.floor(i / 2) * 330; x.fillStyle = '#ffffff12'; x.beginPath(); x.roundRect(px, py, 460, 300, 36); x.fill(); T(ico, px + 40, py + 100, 64, '#fff', 'normal'); T(String(val), px + 40, py + 210, 78, ac); T(lab, px + 40, py + 262, 34, '#9aa6b8', 'normal'); };
   tile(0, '🏋️', o.s, 'buổi tập'); tile(1, '🏗️', o.v >= 1000 ? round(o.v / 1000, 1).toLocaleString('vi-VN') + ' tấn' : o.v + ' kg', 'khối lượng tạ');
@@ -1632,8 +1632,8 @@ function clCardCanvas(st, per) {
 }
 async function clShareImg(per) {
   const c = clCardCanvas(clStats(), per), blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) return toast('Không tạo được ảnh');
-  const f = new File([blob], 'fittrack-thanh-tich.png', { type: 'image/png' });
-  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Thành tích FitTrack VN' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const f = new File([blob], 'my-gym-home-thanh-tich.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Thành tích My Gym Home' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Đã tải ảnh về máy');
 }
 
@@ -1820,7 +1820,7 @@ const CA = {
     try { const m = await cloud().get('groups/' + c); if (!m) return toast('Mã nhóm không đúng'); await cloud().put(`groups/${c}/m/${CLS.user.uid}`, clPayload(clStats())); CL.groups.push({ c, n: m.name || 'Nhóm' }); CLS.scope = c; CLS.f.gcode = ''; clSave(); toast('Đã vào nhóm ' + (m.name || '')); clLoad(); } catch (e) { CLS.err = clErr(e); rerender(); }
   },
   async clLeave(el) { const c = el.dataset.c; if (!confirm('Rời nhóm này? Số liệu của anh sẽ bị xoá khỏi nhóm.')) return; try { await cloud().del(`groups/${c}/m/${CLS.user.uid}`); } catch (e) { } CL.groups = CL.groups.filter(g => g.c !== c); if (CLS.scope === c) CLS.scope = 'pub'; clSave(); CLS.rows = null; clLoad(); },
-  async clCopy(el) { const u = location.origin + location.pathname + '#/club/' + el.dataset.c; try { if (navigator.share) { await navigator.share({ title: 'Vào nhóm FitTrack VN', text: 'Vào nhóm tập cùng mình, mã ' + el.dataset.c, url: u }); return; } await navigator.clipboard.writeText(u); toast('Đã chép link mời'); } catch (e) { if (e.name !== 'AbortError') prompt('Link mời:', u); } },
+  async clCopy(el) { const u = location.origin + location.pathname + '#/club/' + el.dataset.c; try { if (navigator.share) { await navigator.share({ title: 'Vào nhóm My Gym Home', text: 'Vào nhóm tập cùng mình, mã ' + el.dataset.c, url: u }); return; } await navigator.clipboard.writeText(u); toast('Đã chép link mời'); } catch (e) { if (e.name !== 'AbortError') prompt('Link mời:', u); } },
   async clUnpub() { CL.pub = false; clSave(); try { await cloud().del('board/' + CLS.user.uid); } catch (e) { } toast('Đã gỡ khỏi bảng công khai'); clLoad(); },
   async clDelAll() {
     if (!confirm('Xoá tài khoản cộng đồng và toàn bộ số liệu đã đăng? Dữ liệu tập trong app trên máy vẫn giữ nguyên.')) return; const id = CLS.user.uid;
@@ -2077,7 +2077,7 @@ function reportData(ws) {
   return D;
 }
 function reportText(D) {
-  const L = [`FitTrack · Tuần ${fmtD(D.ws)} – ${fmtD(D.we - DAY)}${D.partial ? ' (tạm tính)' : ''}`];
+  const L = [`My Gym Home · Tuần ${fmtD(D.ws)} – ${fmtD(D.we - DAY)}${D.partial ? ' (tạm tính)' : ''}`];
   if (D.score !== null) L.push(`Điểm tuần: ${D.score}/100`);
   L.push(`Tập: ${D.ss.length}/${D.P.weeklyGoal} buổi, ${D.sets} set, tổng tạ ${round(D.vol / 1000, 1)} tấn${D.pvol ? ' (' + pctCh(D.vol, D.pvol) + ' so với tuần trước)' : ''}${D.prs.length ? ', ' + D.prs.length + ' kỷ lục' : ''}`);
   if (D.cn) L.push(`Cardio: ${D.cn} buổi, ${round(D.km, 1)} km, ${Math.round(D.cmin)} phút${D.steps ? ', ~' + D.steps.toLocaleString('vi-VN') + ' bước' : ''}${D.runPace ? ', pace chạy ' + fmtPace(D.runPace) + '/km' : ''}`);
@@ -2241,7 +2241,7 @@ const A = {
   async lkChange() { const c = $('#lk-cur').value, a = $('#lk-n1').value, b = $('#lk-n2').value; if (!(await lkCheck(c))) return toast('Mật khẩu hiện tại sai'); if (a.length < 4) return toast('Mật khẩu mới từ 4 ký tự'); if (a !== b) return toast('Hai lần nhập chưa giống nhau'); const salt = crypto.getRandomValues(new Uint8Array(16)); LK.s = b64(salt); LK.h = await lkHash(a, salt, LK.it); lkSave(); toast('Đã đổi mật khẩu'); rerender(); },
   async lkOff() { if (!(await lkCheck($('#lk-cur').value))) return toast('Nhập mật khẩu hiện tại để tắt khoá'); LK = null; lkSave(); toast('Đã tắt khoá'); rerender(); },
   lkForgot() {
-    if (!confirm('Cách này XOÁ toàn bộ dữ liệu FitTrack trên máy này (kể cả mã đồng bộ và ảnh tiến độ). Bạn chỉ lấy lại được nếu đã có file sao lưu hoặc dữ liệu đồng bộ GitHub. Tiếp tục?')) return;
+    if (!confirm('Cách này XOÁ toàn bộ dữ liệu My Gym Home trên máy này (kể cả mã đồng bộ và ảnh tiến độ). Bạn chỉ lấy lại được nếu đã có file sao lưu hoặc dữ liệu đồng bộ GitHub. Tiếp tục?')) return;
     if ((prompt('Gõ XOA để xác nhận xoá dữ liệu trên máy này') || '').trim().toUpperCase() !== 'XOA') return;
     try { localStorage.removeItem(KEY); localStorage.removeItem(SK); localStorage.removeItem(LKEY); indexedDB.deleteDatabase('fittrack-photos'); } catch (e) {} location.reload();
   },
@@ -2343,7 +2343,7 @@ const A = {
     const type = $('#x-t').value; S.customEx.push({ id: 'c-' + uid(), name: n, g: $('#x-g').value.trim() || 'Khác', type, min: type === 'time' ? 30 : 8, max: type === 'time' ? 90 : 12, cue: 'Bài tự thêm.' }); save(); rerender();
   },
   export() {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'fittrack-' + dk() + '.json'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = 'my-gym-home-' + dk() + '.json'; a.click();
   },
   demo() {
     if (S.sessions.some(s => s.demo)) { ['sessions', 'cardio', 'body'].forEach(k => S[k] = S[k].filter(x => !x.demo)); } else demoData();
@@ -2362,8 +2362,8 @@ const A = {
     const [hh, mm] = R.time.split(':'), N = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'], now = new Date();
     const ev = R.days.map(d => { const t = new Date(now); t.setDate(t.getDate() + (d - t.getDay() + 7) % 7);
       const ds = t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0') + 'T' + hh.padStart(2, '0') + mm.padStart(2, '0') + '00';
-      return ['BEGIN:VEVENT', 'UID:fittrack-' + d + '@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT1H', 'RRULE:FREQ=WEEKLY;BYDAY=' + N[d], 'SUMMARY:Đến giờ tập FitTrack 💪', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Đến giờ tập', 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT'].join('\r\n'); });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//FitTrack VN//VI\r\n' + ev.join('\r\n') + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-lich-tap.ics'; a.click();
+      return ['BEGIN:VEVENT', 'UID:fittrack-' + d + '@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT1H', 'RRULE:FREQ=WEEKLY;BYDAY=' + N[d], 'SUMMARY:Đến giờ tập My Gym Home 💪', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Đến giờ tập', 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT'].join('\r\n'); });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//My Gym Home//VI\r\n' + ev.join('\r\n') + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-lich-tap.ics'; a.click();
   },
   dlStart() { S.deload.on = true; S.deload.start = Date.now(); save(); toast('Bắt đầu tuần nhẹ'); rerender(); },
   dlStop() { S.deload.on = false; S.deload.last = Date.now(); save(); rerender(); },
@@ -2402,12 +2402,12 @@ const A = {
   },
   async docDel(el) { if (!confirm('Xoá tài liệu này?')) return; await idbDo('readwrite', s => s.delete(el.dataset.id)); loadDocs(); },
   async repCopy() { const t = reportText(window.__rep); try { await navigator.clipboard.writeText(t); toast('Đã sao chép tóm tắt'); } catch (e) { prompt('Sao chép nội dung dưới đây:', t); } },
-  async repShare() { const t = reportText(window.__rep); if (navigator.share) { try { await navigator.share({ title: 'Báo cáo tuần FitTrack', text: t }); } catch (e) {} } else A.repCopy(); },
+  async repShare() { const t = reportText(window.__rep); if (navigator.share) { try { await navigator.share({ title: 'Báo cáo tuần My Gym Home', text: t }); } catch (e) {} } else A.repCopy(); },
   repPrint() { window.print(); },
   repIcs() {
     const n = new Date(); n.setDate(n.getDate() + (8 - n.getDay()) % 7 || 7); const ds = n.getFullYear() + String(n.getMonth() + 1).padStart(2, '0') + String(n.getDate()).padStart(2, '0') + 'T080000';
-    const ev = ['BEGIN:VEVENT', 'UID:fittrack-report@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT15M', 'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:Xem báo cáo tuần FitTrack 📊', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Báo cáo tuần đã sẵn sàng', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//FitTrack VN//VI\r\n' + ev + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-bao-cao-tuan.ics'; a.click();
+    const ev = ['BEGIN:VEVENT', 'UID:fittrack-report@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT15M', 'RRULE:FREQ=WEEKLY;BYDAY=MO', 'SUMMARY:Xem báo cáo tuần My Gym Home 📊', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Báo cáo tuần đã sẵn sàng', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//My Gym Home//VI\r\n' + ev + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-bao-cao-tuan.ics'; a.click();
   },
   subCaf() { const mg = num($('#sc-mg').value); if (mg <= 0) return toast('Nhập lượng caffeine (mg)'); (S.food[dk()] = S.food[dk()] || []).push({ n: ($('#sc-name').value || '').trim() || 'Caffeine (nhập tay)', k: 0, p: 0, q: 1, t: $('#sc-t').value || nowT(), caf: mg }); save(); toast('Đã lưu ' + Math.round(mg) + ' mg caffeine'); rerender(); },
   subAlc() { const ml = num($('#sa-ml').value), abv = num($('#sa-abv').value); if (ml <= 0 || abv <= 0) return toast('Nhập thể tích và nồng độ'); const eth = ml * abv / 100 * 0.789; (S.food[dk()] = S.food[dk()] || []).push({ n: ($('#sa-name').value || '').trim() || 'Rượu bia (nhập tay)', k: Math.round(eth * 7), p: 0, q: 1, t: $('#sa-t').value || nowT(), eth: round(eth, 1), alc: 1 }); save(); toast('Đã lưu ' + round(eth / 10, 1) + ' đơn vị cồn'); rerender(); },
@@ -2423,7 +2423,7 @@ const A = {
   sleepIcs() {
     const [h, m] = (S.profile.bedTarget || '23:00').split(':').map(Number), t = new Date(); t.setHours(h, m - 30, 0, 0); const ds = t.getFullYear() + String(t.getMonth() + 1).padStart(2, '0') + String(t.getDate()).padStart(2, '0') + 'T' + String(t.getHours()).padStart(2, '0') + String(t.getMinutes()).padStart(2, '0') + '00';
     const ev = ['BEGIN:VEVENT', 'UID:fittrack-sleep@local', 'DTSTAMP:' + ds, 'DTSTART:' + ds, 'DURATION:PT15M', 'RRULE:FREQ=DAILY', 'SUMMARY:Chuẩn bị đi ngủ 🌙', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Tắt màn hình, chuẩn bị đi ngủ', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//FitTrack VN//VI\r\n' + ev + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-nhac-ngu.ics'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//My Gym Home//VI\r\n' + ev + '\r\nEND:VCALENDAR'], { type: 'text/calendar' })); a.download = 'fittrack-nhac-ngu.ics'; a.click();
   },
   wlDone() {
     const w = WL; if (!w) return; if (!w.name.trim()) return toast('Nhập tên của bạn'); if (!(w.age > 0 && w.height > 0 && w.weight > 0)) return toast('Nhập tuổi, chiều cao và cân nặng');
@@ -2639,7 +2639,7 @@ function schedNotif() {
   const n = new Date(); if (!R.days.includes(n.getDay())) return; const [h, m] = R.time.split(':'), at = new Date(n); at.setHours(+h, +m, 0, 0);
   const ms = at - n; if (ms <= 0 || ms > 2147e3) return;
   notifT = setTimeout(async () => { if (S.sessions.some(s => dk(s.date) === dk())) return;
-    try { const reg = await navigator.serviceWorker.getRegistration(); const o = { body: 'Đến giờ tập rồi! Mở FitTrack để bắt đầu.', icon: 'icons/icon-192.png' }; reg ? reg.showNotification('FitTrack', o) : new Notification('FitTrack', o); } catch (e) {} }, ms);
+    try { const reg = await navigator.serviceWorker.getRegistration(); const o = { body: 'Đến giờ tập rồi! Mở My Gym Home để bắt đầu.', icon: 'icons/icon-192.png' }; reg ? reg.showNotification('FitTrack', o) : new Notification('FitTrack', o); } catch (e) {} }, ms);
 }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ---------- Khoá ứng dụng (mật khẩu, vân tay) ---------- */
@@ -2652,7 +2652,7 @@ const lkCheck = async pw => !!LK && (await lkHash(pw, unb64(LK.s), LK.it)) === L
 const lkBioOk = () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
 async function lkBioReg() {
   if (!lkBioOk() || !(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) throw new Error('nosensor');
-  const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'FitTrack VN' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'fittrack', displayName: 'FitTrack VN' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none' } });
+  const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'My Gym Home' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'fittrack', displayName: 'My Gym Home' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000, attestation: 'none' } });
   LK.bio = b64(c.rawId); lkSave();
 }
 async function lkBioGet() {
@@ -2671,7 +2671,7 @@ const gErr = e => { const m = e && e.message; return m === 'offline' ? 'Cần c�
 function lockShow(auto = true) {
   if (!LK) return; let el = $('#lock'); if (!el) { el = document.createElement('div'); el.id = 'lock'; document.body.appendChild(el); }
   const bio = !!LK.bio && lkBioOk();
-  el.innerHTML = `<div class="lkbox"><div class="lkic">🔒</div><h1>FitTrack VN</h1><div class="sub">Nhập mật khẩu để mở ứng dụng</div>
+  el.innerHTML = `<div class="lkbox"><div class="lkic">🔒</div><h1>My Gym Home</h1><div class="sub">Nhập mật khẩu để mở ứng dụng</div>
   <input id="lk-pw" type="password" autocomplete="current-password" placeholder="Mật khẩu"><div class="sub" id="lk-msg" style="min-height:18px"></div>
   <button class="btn pri block" data-a="lkUnlock">Mở khoá</button>${bio ? '<button class="btn block mt" data-a="lkBio">🖐️ Mở bằng vân tay hoặc khuôn mặt</button>' : ''}
   ${LK.gmail && LK.gcid ? '<button class="btn block mt" data-a="lkGRecover">📧 Khôi phục bằng Gmail</button>' : ''}

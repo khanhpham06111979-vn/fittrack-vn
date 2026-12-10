@@ -1,4 +1,4 @@
-# FitTrack VN
+# My Gym Home
 App web/PWA tiếng Việt: tập tạ, cardio, cân nặng, dinh dưỡng. Không cần build, không cần server; dữ liệu lưu trên máy (localStorage).
 
 ## Chạy thử
