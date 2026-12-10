@@ -68,41 +68,56 @@ function vRepPR(id) {
   return `<div class="sub mt">Kỷ lục theo số lần (mức tạ nặng nhất làm được ít nhất bấy nhiêu lần)</div><table class="tct">${rows}</table>`;
 }
 
-/* ---------- Tổng kết tháng (ảnh chia sẻ) ---------- */
-function recapData(y, m) {
-  const a = new Date(y, m, 1).getTime(), b = new Date(y, m + 1, 1).getTime(), o = { ...clAgg(a, b), s: S.sessions.filter(s => !s.demo && s.date >= a && s.date < b).length }, vol = {}, best = {}, prior = {};
-  S.sessions.filter(s => !s.demo).forEach(s => s.exs.forEach(e => { const ex = exOf(e.id); if (ex.type === 'time') return; e.sets.forEach(z => {
-    const v = e1rm(z.w, z.r);
-    if (s.date >= a && s.date < b) { vol[e.id] = (vol[e.id] || 0) + z.w * z.r; best[e.id] = Math.max(best[e.id] || 0, v); } else if (s.date < a) prior[e.id] = Math.max(prior[e.id] || 0, v); }); }));
+/* ---------- Tổng kết theo tháng, quý, 6 tháng, năm (ảnh chia sẻ) ---------- */
+const RC = { k: 'm', y: new Date().getFullYear(), i: new Date().getMonth(), d: null };
+const RK = { m: ['Tháng', 12, 1], q: ['Quý', 4, 3], h: ['6 tháng', 2, 6], y: ['Năm', 1, 12] };
+function rcRange(k, y, i) { const n = RK[k][2]; return [new Date(y, i * n, 1).getTime(), new Date(y, i * n + n, 1).getTime()]; }
+function rcLabel(k, y, i) { return k === 'm' ? 'Tháng ' + (i + 1) + '/' + y : k === 'q' ? 'Quý ' + (i + 1) + '/' + y : k === 'h' ? (i ? '6 tháng cuối ' : '6 tháng đầu ') + y : 'Năm ' + y; }
+function rcCurIdx(k, y) { const n = new Date(); return y !== n.getFullYear() ? RK[k][1] - 1 : Math.floor(n.getMonth() / RK[k][2]); }
+function recapData(k, y, i) {
+  const [a, b] = rcRange(k, y, i), o = { ...clAgg(a, b), s: S.sessions.filter(s => !s.demo && s.date >= a && s.date < b).length }, vol = {}, best = {}, prior = {}, mc = {};
+  S.sessions.filter(s => !s.demo).forEach(s => { if (s.date >= a && s.date < b) { const mk = new Date(s.date).getMonth(); mc[mk] = (mc[mk] || 0) + 1; }
+    s.exs.forEach(e => { const ex = exOf(e.id); if (ex.type === 'time') return; e.sets.forEach(z => {
+      const v = e1rm(z.w, z.r);
+      if (s.date >= a && s.date < b) { vol[e.id] = (vol[e.id] || 0) + z.w * z.r; best[e.id] = Math.max(best[e.id] || 0, v); } else if (s.date < a) prior[e.id] = Math.max(prior[e.id] || 0, v); }); }); });
   const top = Object.entries(vol).sort((p, q) => q[1] - p[1])[0], prs = Object.keys(best).filter(id => prior[id] && best[id] > prior[id] + 0.01).length;
   const bw = S.body.filter(x => !x.demo && x.weight && x.date >= a && x.date < b).sort((p, q) => p.date - q.date), dw = bw.length > 1 ? round(bw[bw.length - 1].weight - bw[0].weight, 1) : null;
-  return { y, m, o, top: top ? exOf(top[0]).name : '', prs, dw };
+  const bm = Object.entries(mc).sort((p, q) => q[1] - p[1])[0];
+  return { label: rcLabel(k, y, i), long: k !== 'm', o, top: top ? exOf(top[0]).name : '', prs, dw, bm: bm && k !== 'm' ? 'Tháng ' + (+bm[0] + 1) + ' (' + bm[1] + ' buổi tạ)' : '' };
 }
 function recapCanvas(d) {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d'), ac = S.profile.accent || '#B7E21E';
   const g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, '#0f1115'); g.addColorStop(1, '#1c2330'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
   x.fillStyle = ac; x.fillRect(0, 0, 1080, 16);
   const T = (t, px, py, sz, col, w = 'bold', al = 'left') => { x.font = `${w} ${sz}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`; x.fillStyle = col; x.textAlign = al; x.fillText(t, px, py); };
+  const fit = (t, mx, sz) => { x.font = `normal ${sz}px system-ui,sans-serif`; let u = t; while (u.length > 4 && x.measureText(u).width > mx) u = u.slice(0, -2); return u + (u.length < t.length ? '…' : ''); };
   const who = (typeof CL !== 'undefined' && CL.nick) || (S.profile.name || '').trim() || 'Thành viên My Gym Home';
-  T('MY GYM HOME', 70, 120, 40, ac); T('Tổng kết tháng ' + (d.m + 1) + '/' + d.y, 70, 230, 76, '#fff'); T(who.slice(0, 28), 70, 300, 44, '#9aa6b8', 'normal');
+  T('MY GYM HOME', 70, 120, 40, ac); T(fit('Tổng kết ' + d.label.charAt(0).toLowerCase() + d.label.slice(1), 940, 70).replace(/^./, m => m), 70, 230, d.label.length > 14 ? 62 : 76, '#fff'); T(who.slice(0, 28), 70, 300, 44, '#9aa6b8', 'normal');
   const o = d.o, tile = (i, ico, val, lab) => { const px = 70 + (i % 2) * 480, py = 350 + Math.floor(i / 2) * 250; x.fillStyle = '#ffffff12'; x.beginPath(); x.roundRect(px, py, 460, 226, 32); x.fill(); T(ico, px + 36, py + 76, 48, '#fff', 'normal'); T(String(val), px + 36, py + 154, 64, ac); T(lab, px + 36, py + 202, 30, '#9aa6b8', 'normal'); };
   tile(0, '🏋️', o.s, 'buổi tập tạ'); tile(1, '🏗️', o.v >= 1000 ? round(o.v / 1000, 1).toLocaleString('vi-VN') + ' tấn' : o.v + ' kg', 'khối lượng tạ');
   tile(2, '🏃', round(o.km, 1).toLocaleString('vi-VN') + ' km', 'đi bộ, chạy, đạp xe'); tile(3, '👟', o.st.toLocaleString('vi-VN'), 'bước chân');
   tile(4, '📅', (o.d || 0) + ' ngày', 'ngày có hoạt động'); tile(5, '🏆', d.prs, 'bài đạt kỷ lục mới');
-  const fit = (t, mx, sz) => { x.font = `normal ${sz}px system-ui,sans-serif`; while (t.length > 4 && x.measureText(t).width > mx) t = t.slice(0, -2); return t; };
-  let y = 1140; if (d.top) { const nm = d.top.replace(/\s*\(.*$/, ''); T('Bài nhiều nhất:', 70, y, 32, '#9aa6b8', 'normal'); const f = fit(nm, 940, 40); T(f + (f.length < nm.length ? '…' : ''), 70, y + 52, 40, '#fff', 'normal'); y += 100; }
-  if (d.dw !== null) T((d.dw > 0 ? '+' : '') + String(d.dw).replace('.', ',') + ' kg cân nặng trong tháng', 70, y - (d.top ? 0 : 52) + 0, 36, '#fff', 'normal');
-  T('Tập luyện mỗi ngày, tiến bộ mỗi tháng', 70, 1326, 28, '#9aa6b8', 'normal'); return c;
+  let y = 1140;
+  if (d.top) { T('Bài nhiều nhất:', 70, y, 30, '#9aa6b8', 'normal'); T(fit(d.top.replace(/\s*\(.*$/, ''), 940, 38), 70, y + 46, 38, '#fff', 'normal'); y += 104; }
+  if (d.bm) { T('Tháng tập nhiều nhất: ' + d.bm, 70, y, 34, '#fff', 'normal'); y += 56; }
+  if (d.dw !== null) T((d.dw > 0 ? '+' : '') + String(d.dw).replace('.', ',') + ' kg cân nặng', 70, y, 34, '#fff', 'normal');
+  T('Tập luyện mỗi ngày, tiến bộ mỗi kỳ', 70, 1326, 28, '#9aa6b8', 'normal'); return c;
 }
-let RC = null;
-function recapOpen(off) {
-  const n = new Date(), t = new Date(n.getFullYear(), n.getMonth() - off, 1), d = recapData(t.getFullYear(), t.getMonth()); RC = d;
-  modal(`<h3>Tổng kết tháng ${d.m + 1}/${d.y}</h3><img alt="Thẻ tổng kết tháng" style="width:100%;border-radius:14px" src="${recapCanvas(d).toDataURL('image/png')}"><div class="grid2 mt"><button class="btn ${off ? '' : 'on'}" data-a="rcOpen" data-o="0">Tháng này</button><button class="btn ${off ? 'on' : ''}" data-a="rcOpen" data-o="1">Tháng trước</button></div><button class="btn pri block mt" data-a="rcShare">📤 Chia sẻ / tải ảnh</button><button class="btn block mt" data-a="closeModal">Đóng</button>`);
+function rcYears() { const n = new Date().getFullYear(), ys = [...S.sessions, ...S.cardio].filter(x => !x.demo).map(x => new Date(x.date).getFullYear()), lo = Math.min(n, ...ys); const r = []; for (let y = n; y >= lo; y--) r.push(y); return r; }
+function recapOpen() {
+  const d = RC.d = recapData(RC.k, RC.y, RC.i), kinds = Object.keys(RK), n = RK[RC.k][1];
+  const per = RC.k === 'y' ? '' : `<select data-rc="i">${Array.from({ length: n }, (_, j) => `<option value="${j}" ${j === RC.i ? 'selected' : ''}>${rcLabel(RC.k, RC.y, j).replace('/' + RC.y, '')}</option>`).join('')}</select>`;
+  modal(`<h3>Tổng kết ${esc(d.label)}</h3><img alt="Thẻ tổng kết" style="width:100%;border-radius:14px" src="${recapCanvas(d).toDataURL('image/png')}">
+  <div class="days mt">${kinds.map(k => `<button class="btn ${RC.k === k ? 'on' : ''}" data-a="rcKind" data-k="${k}">${RK[k][0]}</button>`).join('')}</div>
+  <div class="grid2 mt"><select data-rc="y">${rcYears().map(y => `<option value="${y}" ${y === RC.y ? 'selected' : ''}>${y}</option>`).join('')}</select>${per || '<span></span>'}</div>
+  <button class="btn pri block mt" data-a="rcShare">📤 Chia sẻ / tải ảnh</button><button class="btn block mt" data-a="closeModal">Đóng</button>`);
 }
-XA.rcOpen = el => recapOpen(+(el && el.dataset ? el.dataset.o : 0) || 0);
+document.addEventListener('change', e => { const el = e.target; if (!el.dataset || !el.dataset.rc) return; RC[el.dataset.rc] = +el.value; if (el.dataset.rc === 'y') RC.i = Math.min(RC.i, RK[RC.k][1] - 1); recapOpen(); });
+XA.rcOpen = () => { const n = new Date(); RC.k = 'm'; RC.y = n.getFullYear(); RC.i = n.getMonth(); recapOpen(); };
+XA.rcKind = el => { const n = new Date(); RC.k = el.dataset.k; RC.i = rcCurIdx(RC.k, RC.y); if (RC.y === n.getFullYear()) RC.i = Math.floor(n.getMonth() / RK[RC.k][2]); recapOpen(); };
 XA.rcShare = async function () {
-  if (!RC) return; const c = recapCanvas(RC), blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) return toast('Không tạo được ảnh');
-  const f = new File([blob], 'my-gym-home-tong-ket-thang.png', { type: 'image/png' });
-  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Tổng kết tháng My Gym Home' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (!RC.d) return; const c = recapCanvas(RC.d), blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) return toast('Không tạo được ảnh');
+  const f = new File([blob], 'my-gym-home-tong-ket.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'Tổng kết My Gym Home' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Đã tải ảnh về máy');
 };
