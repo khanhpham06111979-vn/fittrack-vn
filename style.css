@@ -140,3 +140,9 @@ h1{font-weight:800}
 .hero h3{font-size:26px;margin:12px 0 4px;color:#fff}.hero .sub{color:rgba(255,255,255,.78);opacity:1}
 .hero .btn{background:var(--acc);color:var(--acc-ink);border:0;font-weight:700}
 .hero .btn[href]{background:rgba(255,255,255,.12)!important;color:#fff!important;border:1px solid rgba(255,255,255,.35)!important}
+
+.hmw{display:flex;gap:6px;align-items:flex-start}.hmd{display:grid;grid-template-rows:repeat(7,18px);gap:3px;font-size:10px;color:var(--mut,#64748b);padding-top:0}.hmd span{line-height:18px}
+.hmg{display:grid;grid-template-columns:repeat(13,1fr);grid-template-rows:repeat(7,18px);gap:3px;flex:1}
+.hm{display:inline-block;border-radius:5px;background:var(--line);width:100%;height:100%}.hml .hm{width:12px;height:12px;vertical-align:-2px;margin:0 2px 0 8px}.hml{font-size:12px;color:var(--mut,#64748b);margin-top:10px}
+.hm.h1{background:color-mix(in srgb,var(--acc) 55%,#fff)}.hm.h2{background:#38bdf8}.hm.h3{background:var(--acc);box-shadow:inset 0 0 0 2px #38bdf8}.hm.hf{background:transparent;border:1px dashed var(--line)}
+.mrow{display:grid;grid-template-columns:84px 1fr 28px;gap:10px;align-items:center;margin:8px 0}.mrow .mn{font-size:14px}.mrow b{text-align:right}
