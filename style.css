@@ -151,3 +151,6 @@ h1{font-weight:800}
 
 .hub-mic{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#ffffff26;color:#fff;border:0;cursor:pointer}.hub-mic:active{background:#ffffff40}
 .vc-ans{background:var(--acc-soft);border-radius:14px;padding:12px 14px;font-size:16px;line-height:1.5;margin-top:6px}
+
+.scancta{display:flex;align-items:center;gap:12px;padding:14px;margin:4px 0 14px;border-radius:16px;background:var(--acc-soft);border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.scancta .scan-ic{font-size:28px}.scancta b{display:block;font-size:16px}.scancta small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.scancta .sp{flex:1}
