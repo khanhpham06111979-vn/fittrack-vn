@@ -17,12 +17,19 @@ const VC_PLACES = [
   ['mien nam', ['hcm', 'ct', 'cm'], 'miền Nam'], ['nam bo', ['hcm', 'ct', 'cm'], 'Nam Bộ'], ['ca nuoc', null, 'cả nước'], ['toan quoc', null, 'cả nước'], ['ca ba mien', null, 'cả nước'],
   ['ha noi', ['hn']], ['hanoi', ['hn']], ['thu do', ['hn']], ['hai phong', ['hp']], ['dien bien', ['dbp']], ['lang son', ['ls']], ['vinh', ['vinh']], ['nghe an', ['vinh']], ['hue', ['hue']], ['thua thien', ['hue']],
   ['da nang', ['dn']], ['quang nam', ['dn']], ['quy nhon', ['qn']], ['binh dinh', ['qn']], ['nha trang', ['nt']], ['khanh hoa', ['nt']], ['buon ma thuot', ['bmt']], ['dak lak', ['bmt']], ['dac lac', ['bmt']],
-  ['thanh pho ho chi minh', ['hcm']], ['ho chi minh', ['hcm']], ['sai gon', ['hcm']], ['saigon', ['hcm']], ['tp hcm', ['hcm']], ['tphcm', ['hcm']], ['hcm', ['hcm']], ['can tho', ['ct']], ['ca mau', ['cm']]
+  ['thanh pho ho chi minh', ['hcm']], ['ho chi minh', ['hcm']], ['thanh pho ho chi', ['hcm']], ['sai gon', ['hcm']], ['saigon', ['hcm']], ['tp hcm', ['hcm']], ['tphcm', ['hcm']], ['hcm', ['hcm']], ['can tho', ['ct']], ['ca mau', ['cm']]
 ].sort((a, b) => b[0].length - a[0].length);
 
+function vcLev(a, b) { const m = a.length, n = b.length; if (!m) return n; const d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+function vcFuzzy(t) {
+  const w = t.trim().split(' '); let best = null;
+  for (const p of VC_PLACES) { if (p[0].length < 6) continue; const k = p[0].split(' ').length, tol = Math.max(1, Math.floor(p[0].length * 0.2)); for (let i = 0; i + k <= w.length; i++) { const seg = w.slice(i, i + k).join(' '), d = vcLev(seg, p[0]); if (d <= tol && (!best || d < best.d)) best = { d, p, seg }; } }
+  return best;
+}
 function vcParse(text) {
   let t = ' ' + vcNorm(text) + ' ', out = { ids: null, label: '', day: 0, topic: '', here: false };
   for (const p of VC_PLACES) if (t.includes(' ' + p[0] + ' ')) { out.ids = p[1] || WX_CITIES.map(c => c.id); out.label = p[2] || ''; t = t.replace(' ' + p[0] + ' ', ' '); break; }
+  if (!out.ids) { const f = vcFuzzy(t); if (f) { out.ids = f.p[1] || WX_CITIES.map(c => c.id); out.label = f.p[2] || ''; t = t.replace(' ' + f.seg + ' ', ' '); } }
   if (/ ngay kia | ngay mot | hai ngay nua /.test(t)) out.day = 2; else if (/ ngay mai | mai /.test(t)) out.day = 1;
   if (/ mua /.test(t)) out.topic = 'rain'; else if (/ nang | uv /.test(t)) out.topic = 'sun'; else if (/ tap | chay bo | di bo | ra ngoai /.test(t)) out.topic = 'train';
   return out;
@@ -72,22 +79,26 @@ function vcPick() {
 let vcAud = null, vcQueue = 0;
 function vcChunks(t) { const out = []; String(t).replace(/\s+/g, ' ').split(/(?<=[.!?;:])\s+/).forEach(p => { while (p.length > 170) { let k = p.lastIndexOf(',', 170); if (k < 40) k = p.lastIndexOf(' ', 170); if (k < 40) k = 170; out.push(p.slice(0, k + 1).trim()); p = p.slice(k + 1).trim(); } if (p) out.push(p); }); return out; }
 function vcOnlineStop() { vcQueue++; if (vcAud) { try { vcAud.pause(); } catch (e) { } vcAud = null; } }
+const VC_TTS = [q => 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=' + q, q => 'https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=' + q, q => 'https://translate.google.com/translate_tts?ie=UTF-8&client=gtx&tl=vi&q=' + q];
 function vcOnline(text) {
-  vcOnlineStop(); const my = vcQueue, parts = vcChunks(text), C = vcCfg(), rate = Math.max(0.6, Math.min(1.25, 0.55 + C.pitch * 0.5)); let i = 0;
+  vcOnlineStop(); const my = vcQueue, parts = vcChunks(text), C = vcCfg(), rate = Math.max(0.6, Math.min(1.25, 0.55 + C.pitch * 0.5)); let i = 0, ep = 0, codes = [];
   const hide = () => { const b = document.getElementById('vc-stop'); if (b) b.hidden = true; };
+  const giveUp = blocked => { if (my !== vcQueue) return; hide(); vcSet('vc-st', blocked ? 'Trình duyệt chặn tự phát âm thanh. Bấm “Nghe lại” để đọc.' : 'Giọng đọc trực tuyến không tải được (' + codes.join(', ') + '). Có thể mạng, trình duyệt hoặc dịch vụ đã chặn. <button class="btn sm" data-a="vcUseMms">Dùng giọng đọc tiếng Việt trên máy (tải một lần)</button>'); };
   const next = () => {
     if (my !== vcQueue) return; if (i >= parts.length) return hide();
-    const a = vcAud = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=' + encodeURIComponent(parts[i++]));
-    a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false; a.playbackRate = rate; a.onended = next;
-    const fail = (blocked) => { if (my !== vcQueue) return; hide(); vcSet('vc-st', blocked ? 'Trình duyệt chặn tự phát âm thanh. Bấm “Nghe lại” để đọc.' : 'Giọng đọc trực tuyến không tải được (mạng, hoặc dịch vụ đã chặn hay ngừng). Hãy cài giọng tiếng Việt cho Windows (xem mục Giọng đọc), hoặc đọc chữ trên màn hình.'); };
-    a.onerror = () => fail(false);
-    const p = a.play(); if (p && p.catch) p.catch(e => fail(e && e.name === 'NotAllowedError'));
+    const q = encodeURIComponent(parts[i]), a = vcAud = new Audio(VC_TTS[ep](q));
+    a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false; a.playbackRate = rate; a.onended = () => { i++; ep = 0; next(); };
+    const retry = (why) => { if (my !== vcQueue) return; codes.push('nguồn ' + (ep + 1) + ': ' + why); if (ep + 1 < VC_TTS.length) { ep++; next(); } else giveUp(false); };
+    a.onerror = () => retry('lỗi ' + ((a.error && a.error.code) || '?'));
+    const p = a.play(); if (p && p.catch) p.catch(e => { if (e && e.name === 'NotAllowedError') giveUp(true); else retry((e && e.name) || 'lỗi'); });
   };
   next(); const b = document.getElementById('vc-stop'); if (b) b.hidden = false; return true;
 }
 const vcUseOnline = () => { const m = vcCfg().online || 'auto'; return m === 'on' || (m === 'auto' && !vcVoices().length); };
+const vcUseMms = () => vcCfg().online === 'mms';
 function vcSay(text) {
   if (!VC.speak) return false; const s = vcSyn();
+  if (vcUseMms()) { try { if (s) s.cancel(); } catch (e) { } vcOnlineStop(); return vcMmsSay(text); }
   if (vcUseOnline()) { try { if (s) s.cancel(); } catch (e) { } return vcOnline(text); }
   if (!s) return false; vcOnlineStop(); s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'vi-VN'; const v = vcPick(); if (v) u.voice = v; const C = vcCfg(); u.pitch = Math.max(0.1, Math.min(2, C.pitch)); u.rate = Math.max(0.5, Math.min(1.5, C.rate));
   u.onend = u.onerror = () => { const b = document.getElementById('vc-stop'); if (b) b.hidden = true; }; s.speak(u); const b = document.getElementById('vc-stop'); if (b) b.hidden = false; return true;
@@ -95,7 +106,7 @@ function vcSay(text) {
 let vcRec = null, vcUnl = false;
 const vcIOS = vcOS === 'ios', vcSaf = vcBr === 'safari' || vcIOS, vcStand = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches && vcIOS);
 function vcUnlock() { const s = vcSyn(); if (vcUnl || !s) return; vcUnl = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'vi-VN'; s.speak(u); } catch (e) { } }
-function vcStopAll() { vcOnlineStop(); try { if (vcRec) { vcRec.onend = null; vcRec.abort(); } } catch (e) { } vcRec = null; try { const s = vcSyn(); if (s) s.cancel(); } catch (e) { } }
+function vcStopAll() { vcOnlineStop(); vcMmsStop(); try { if (vcRec) { vcRec.onend = null; vcRec.abort(); } } catch (e) { } vcRec = null; try { const s = vcSyn(); if (s) s.cancel(); } catch (e) { } }
 const vcSet = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
 
 async function vcAsk(text) {
@@ -103,7 +114,7 @@ async function vcAsk(text) {
   vcSet('vc-box', `<div class="sub">Bạn hỏi: “${esc(text)}”</div><div class="vc-ans sub">Đang lấy dữ liệu...</div>`);
   if (!WXP.data || Date.now() - WXP.ts > 18e5) await wxFetch(true);
   const ans = vcAnswer(text), spoke = vcSay(ans);
-  vcSet('vc-box', `<div class="sub">Bạn hỏi: “${esc(text)}”</div><div class="vc-ans">${esc(ans)}</div><div class="row mt" style="gap:8px"><button class="btn sm" data-a="vcReplay">🔊 Nghe lại</button><button class="btn sm" id="vc-stop" data-a="vcStopSay" ${spoke ? '' : 'hidden'}>⏹ Dừng</button></div>${!vcSyn() && !vcUseOnline() ? '<div class="sub mt">Thiết bị không hỗ trợ đọc to.</div>' : ''}`);
+  vcSet('vc-box', `<div class="sub">Bạn hỏi: “${esc(text)}”</div><div class="vc-ans">${esc(ans)}</div><div class="row mt" style="gap:8px"><button class="btn sm" data-a="vcReplay">🔊 Nghe lại</button><button class="btn sm" id="vc-stop" data-a="vcStopSay" ${spoke ? '' : 'hidden'}>⏹ Dừng</button></div>${!vcSyn() && !vcUseOnline() && !vcUseMms() ? '<div class="sub mt">Thiết bị không hỗ trợ đọc to.</div>' : ''}`);
   VCL = ans;
 }
 let VCL = '';
@@ -142,13 +153,13 @@ const VA = {
       <div id="vc-vl">${vcVoiceList()}</div>
       <label>Độ trầm: <b id="vc-pv">${vcCfg().pitch.toFixed(2)}</b> (thấp hơn là trầm hơn)</label><input type="range" min="0.3" max="1.2" step="0.05" value="${vcCfg().pitch}" data-vc="pitch" style="width:100%">
       <label>Tốc độ: <b id="vc-rv">${vcCfg().rate.toFixed(2)}</b></label><input type="range" min="0.6" max="1.3" step="0.05" value="${vcCfg().rate}" data-vc="rate" style="width:100%">
-      <label>Mô hình nhận giọng nói trên máy</label><select data-vc="model" data-str="1">${Object.entries(VC_MODELS).map(([k, m]) => `<option value="${k}" ${(vcCfg().model || 'base') === k ? 'selected' : ''}>${m[3]} (~${m[1]}, ${m[2]})</option>`).join('')}</select><div class="sub">Tải một lần rồi dùng offline. Mô hình lớn nghe chính xác hơn nhưng nặng hơn và xử lý lâu hơn.</div><label>Giọng tiếng Việt trực tuyến (dự phòng)</label><select data-vc="online" data-str="1"><option value="auto" ${vcCfg().online === 'auto' ? 'selected' : ''}>Tự dùng khi máy chưa có giọng tiếng Việt</option><option value="on" ${vcCfg().online === 'on' ? 'selected' : ''}>Luôn dùng</option><option value="off" ${vcCfg().online === 'off' ? 'selected' : ''}>Tắt</option></select><div class="sub">Dùng dịch vụ đọc của Google qua mạng, chỉ gửi nội dung câu trả lời thời tiết. Giọng này là giọng nữ, app hạ độ trầm để nghe trầm hơn (độ trầm cũng làm đọc chậm hơn).</div><div class="sub mt">Mỗi trình duyệt có bộ giọng riêng, nên app nhớ giọng chọn riêng cho từng trình duyệt. ${esc(vcHelp())}</div></details>
+      <label>Mô hình nhận giọng nói trên máy</label><select data-vc="model" data-str="1">${Object.entries(VC_MODELS).map(([k, m]) => `<option value="${k}" ${(vcCfg().model || 'base') === k ? 'selected' : ''}>${m[3]} (~${m[1]}, ${m[2]})</option>`).join('')}</select><div class="sub">Tải một lần rồi dùng offline. Mô hình lớn nghe chính xác hơn nhưng nặng hơn và xử lý lâu hơn.</div><label>Giọng tiếng Việt trực tuyến (dự phòng)</label><select data-vc="online" data-str="1"><option value="auto" ${vcCfg().online === 'auto' ? 'selected' : ''}>Tự dùng khi máy chưa có giọng tiếng Việt</option><option value="on" ${vcCfg().online === 'on' ? 'selected' : ''}>Luôn dùng</option><option value="mms" ${vcCfg().online === 'mms' ? 'selected' : ''}>Giọng tiếng Việt trên máy (tải một lần, không cần mạng sau đó)</option><option value="off" ${vcCfg().online === 'off' ? 'selected' : ''}>Tắt</option></select><div class="sub">Dùng dịch vụ đọc của Google qua mạng, chỉ gửi nội dung câu trả lời thời tiết. Giọng này là giọng nữ, app hạ độ trầm để nghe trầm hơn (độ trầm cũng làm đọc chậm hơn).</div><div class="sub mt">Mỗi trình duyệt có bộ giọng riêng, nên app nhớ giọng chọn riêng cho từng trình duyệt. ${esc(vcHelp())}</div></details>
     <div class="sub mt">Khi nói, trình duyệt (Chrome, Edge, Safari) có thể gửi âm thanh tới máy chủ của hãng để nhận dạng. App không lưu âm thanh. Gõ câu hỏi thì không gửi gì.</div>
     <button class="btn block mt" data-a="closeModal">Đóng</button>`);
   },
   vcSend() { vcUnlock(); const i = document.getElementById('vc-in'); if (i) vcAsk(i.value); },
   vcQ(el) { vcUnlock(); const i = document.getElementById('vc-in'); if (i) i.value = el.dataset.q; vcAsk(el.dataset.q); },
-  vcReplay() { if (VCL) vcSay(VCL); }, vcStopSay() { vcOnlineStop(); const s = vcSyn(); if (s) s.cancel(); const b = document.getElementById('vc-stop'); if (b) b.hidden = true; },
+  vcReplay() { if (VCL) vcSay(VCL); }, vcStopSay() { vcOnlineStop(); vcMmsStop(); const s = vcSyn(); if (s) s.cancel(); const b = document.getElementById('vc-stop'); if (b) b.hidden = true; },
   vcTest() { vcSay('Xin chào, đây là giọng đọc thời tiết của My Gym Home.'); },
   vcListen() {
     vcUnlock(); const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast('Trình duyệt chưa hỗ trợ nhận giọng nói');
@@ -221,3 +232,32 @@ Object.assign(VA, {
     }
   }
 });
+
+/* --- Giọng đọc tiếng Việt chạy trên máy (mô hình MMS-TTS của Meta qua transformers.js, giấy phép CC BY-NC 4.0: chỉ dùng phi thương mại) --- */
+let vcTts = null, vcMmsSrc = null, vcMmsAC = null, vcMmsRun = 0;
+async function vcLoadTts() {
+  if (window.__TTS_MOCK) return window.__TTS_MOCK; if (vcTts) return vcTts;
+  if (!vcCfg().dl_tts && !confirm('Tải mô hình giọng đọc tiếng Việt (khoảng 40–150 MB)? Chỉ tải một lần, nên dùng Wi-Fi. Sau đó đọc được cả khi không có mạng. Mô hình của Meta, chỉ dùng phi thương mại.')) throw { code: 'cancel' };
+  vcSet('vc-st', 'Đang tải thư viện giọng đọc...'); const T = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2'); T.env.allowLocalModels = false; const files = {};
+  vcTts = await T.pipeline('text-to-speech', 'Xenova/mms-tts-vie', { progress_callback: p => { if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let l = 0, t = 0; for (const f in files) { l += files[f][0]; t += files[f][1]; } vcSet('vc-pg', '<div class="bar mt"><i style="width:' + Math.round(l / t * 100) + '%"></i></div>'); vcSet('vc-st', 'Đang tải giọng đọc: ' + Math.round(l / 1048576) + ' / ' + Math.round(t / 1048576) + ' MB'); } } });
+  vcCfg().dl_tts = 1; vcSave(); vcSet('vc-pg', ''); return vcTts;
+}
+function vcMmsStop() { vcMmsRun++; try { if (vcMmsSrc) { vcMmsSrc.onended = null; vcMmsSrc.stop(); } } catch (e) { } vcMmsSrc = null; }
+function vcMmsSay(text) {
+  vcMmsStop(); const my = vcMmsRun, parts = vcChunks(text), hide = () => { const b = document.getElementById('vc-stop'); if (b) b.hidden = true; }; const b0 = document.getElementById('vc-stop'); if (b0) b0.hidden = false;
+  (async () => {
+    try {
+      const tts = await vcLoadTts(); vcSet('vc-st', 'Đang tạo giọng đọc...');
+      const AC = window.AudioContext || window.webkitAudioContext; vcMmsAC = vcMmsAC || new AC(); if (vcMmsAC.state === 'suspended') await vcMmsAC.resume();
+      const detune = Math.max(-1200, Math.min(400, Math.round((vcCfg().pitch - 1) * 700))), speed = Math.max(0.6, Math.min(1.4, vcCfg().rate));
+      for (const part of parts) {
+        if (my !== vcMmsRun) return; const o = await tts(part); if (my !== vcMmsRun) return;
+        const buf = vcMmsAC.createBuffer(1, o.audio.length, o.sampling_rate); buf.copyToChannel(o.audio, 0);
+        await new Promise(res => { const src = vcMmsSrc = vcMmsAC.createBufferSource(); src.buffer = buf; src.detune.value = detune; src.playbackRate.value = speed; src.connect(vcMmsAC.destination); src.onended = res; src.start(); });
+      }
+      if (my === vcMmsRun) vcSet('vc-st', '');
+    } catch (e) { vcSet('vc-pg', ''); vcSet('vc-st', e && e.code === 'cancel' ? 'Đã huỷ tải giọng đọc.' : 'Không chạy được giọng đọc trên máy (có thể không tải được mô hình do mạng, hoặc thiết bị quá yếu).'); }
+    finally { if (my === vcMmsRun) hide(); }
+  })(); return true;
+}
+Object.assign(VA, { vcUseMms() { vcCfg().online = 'mms'; vcSave(); vcRefresh(); vcSet('vc-st', 'Đã chuyển sang giọng đọc trên máy.'); if (VCL) vcSay(VCL); } });
