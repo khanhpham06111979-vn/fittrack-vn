@@ -132,6 +132,9 @@ const VA = {
     modal(`<h3>🎤 Hỏi nhanh thời tiết</h3>
     <div class="sub" id="vc-st">${vcStand ? 'Khi mở từ biểu tượng ngoài màn hình chính, iPhone không cho app nhận giọng nói trực tiếp. Hãy bấm biểu tượng micro trên bàn phím (Đọc chính tả) để nói vào ô bên dưới rồi bấm Hỏi, hoặc mở trang bằng Safari để dùng nút micro.' : sr ? 'Bấm micro rồi nói, ví dụ: “Thời tiết miền Trung ngày mai thế nào?”' + (vcIOS ? ' Hoặc dùng micro trên bàn phím để đọc chính tả vào ô bên dưới.' : '') : 'Trình duyệt này chưa hỗ trợ nhận giọng nói. ' + (vcIOS ? 'Hãy bấm biểu tượng micro trên bàn phím (Đọc chính tả) rồi bấm Hỏi, hoặc gõ câu hỏi.' : 'Hãy gõ câu hỏi ở ô bên dưới.')}</div>
     ${sr && !vcStand ? '<button class="btn pri block mt" id="vc-mic" data-a="vcListen">🎤 Bấm để nói</button>' : ''}
+    <button class="btn ${sr && !vcStand ? '' : 'pri'} block mt" id="vc-off" data-a="vcOffListen">🎙️ Nói không cần mạng (nhận giọng trên máy)</button>
+    ${vcOS === 'win' ? '<button class="btn block mt" data-a="vcDict">⌨️ Đọc chính tả Windows (Win+H)</button>' : ''}
+    <div id="vc-pg"></div>
     <div class="row mt" style="gap:8px"><input id="vc-in" placeholder="Hoặc gõ: thời tiết Hà Nội" aria-label="Câu hỏi" enterkeyhint="send" autocomplete="off" lang="vi" style="flex:1"><button class="btn" data-a="vcSend">Hỏi</button></div>
     <div class="days mt">${['Hà Nội', 'TP.HCM', 'Miền Trung ngày mai', 'Tây Nguyên có mưa không', 'Cả nước'].map(q => `<button class="btn sm" data-a="vcQ" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <div id="vc-box" class="mt"></div>
@@ -139,7 +142,7 @@ const VA = {
       <div id="vc-vl">${vcVoiceList()}</div>
       <label>Độ trầm: <b id="vc-pv">${vcCfg().pitch.toFixed(2)}</b> (thấp hơn là trầm hơn)</label><input type="range" min="0.3" max="1.2" step="0.05" value="${vcCfg().pitch}" data-vc="pitch" style="width:100%">
       <label>Tốc độ: <b id="vc-rv">${vcCfg().rate.toFixed(2)}</b></label><input type="range" min="0.6" max="1.3" step="0.05" value="${vcCfg().rate}" data-vc="rate" style="width:100%">
-      <label>Giọng tiếng Việt trực tuyến (dự phòng)</label><select data-vc="online" data-str="1"><option value="auto" ${vcCfg().online === 'auto' ? 'selected' : ''}>Tự dùng khi máy chưa có giọng tiếng Việt</option><option value="on" ${vcCfg().online === 'on' ? 'selected' : ''}>Luôn dùng</option><option value="off" ${vcCfg().online === 'off' ? 'selected' : ''}>Tắt</option></select><div class="sub">Dùng dịch vụ đọc của Google qua mạng, chỉ gửi nội dung câu trả lời thời tiết. Giọng này là giọng nữ, app hạ độ trầm để nghe trầm hơn (độ trầm cũng làm đọc chậm hơn).</div><div class="sub mt">Mỗi trình duyệt có bộ giọng riêng, nên app nhớ giọng chọn riêng cho từng trình duyệt. ${esc(vcHelp())}</div></details>
+      <label>Mô hình nhận giọng nói trên máy</label><select data-vc="model" data-str="1">${Object.entries(VC_MODELS).map(([k, m]) => `<option value="${k}" ${(vcCfg().model || 'base') === k ? 'selected' : ''}>${m[3]} (~${m[1]}, ${m[2]})</option>`).join('')}</select><div class="sub">Tải một lần rồi dùng offline. Mô hình lớn nghe chính xác hơn nhưng nặng hơn và xử lý lâu hơn.</div><label>Giọng tiếng Việt trực tuyến (dự phòng)</label><select data-vc="online" data-str="1"><option value="auto" ${vcCfg().online === 'auto' ? 'selected' : ''}>Tự dùng khi máy chưa có giọng tiếng Việt</option><option value="on" ${vcCfg().online === 'on' ? 'selected' : ''}>Luôn dùng</option><option value="off" ${vcCfg().online === 'off' ? 'selected' : ''}>Tắt</option></select><div class="sub">Dùng dịch vụ đọc của Google qua mạng, chỉ gửi nội dung câu trả lời thời tiết. Giọng này là giọng nữ, app hạ độ trầm để nghe trầm hơn (độ trầm cũng làm đọc chậm hơn).</div><div class="sub mt">Mỗi trình duyệt có bộ giọng riêng, nên app nhớ giọng chọn riêng cho từng trình duyệt. ${esc(vcHelp())}</div></details>
     <div class="sub mt">Khi nói, trình duyệt (Chrome, Edge, Safari) có thể gửi âm thanh tới máy chủ của hãng để nhận dạng. App không lưu âm thanh. Gõ câu hỏi thì không gửi gì.</div>
     <button class="btn block mt" data-a="closeModal">Đóng</button>`);
   },
@@ -166,3 +169,55 @@ window.addEventListener('hashchange', vcStopAll);
 if (window.speechSynthesis) { try { speechSynthesis.getVoices(); } catch (e) { } }
 
 if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { if (document.getElementById('vc-vl')) vcRefresh(); });
+
+/* --- Nhận giọng nói offline: Whisper chạy ngay trên máy (thư viện transformers.js, mô hình tải một lần và được trình duyệt lưu lại) --- */
+const VC_MODELS = { tiny: ['Xenova/whisper-tiny', '40 MB', 'nhanh, kém chính xác hơn', 'Nhỏ'], base: ['Xenova/whisper-base', '80 MB', 'cân bằng', 'Vừa'], small: ['Xenova/whisper-small', '250 MB', 'chính xác hơn, nặng', 'Lớn'] };
+let vcAsr = null, vcAsrKey = '', vcOffRun = null;
+async function vcLoadAsr() {
+  if (window.__ASR_MOCK) return window.__ASR_MOCK; const key = vcCfg().model || 'base';
+  if (vcAsr && vcAsrKey === key) return vcAsr;
+  const M = VC_MODELS[key];
+  if (!vcCfg()['dl_' + key] && !confirm('Tải mô hình nhận giọng nói tiếng Việt (khoảng ' + M[1] + ')? Chỉ tải một lần, nên dùng Wi-Fi. Sau đó nói được cả khi không có mạng.')) throw { code: 'cancel' };
+  vcSet('vc-st', 'Đang tải thư viện nhận giọng nói...');
+  const T = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2'); T.env.allowLocalModels = false;
+  const files = {};
+  vcAsr = await T.pipeline('automatic-speech-recognition', M[0], { progress_callback: p => { if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let l = 0, t = 0; for (const f in files) { l += files[f][0]; t += files[f][1]; } vcSet('vc-pg', '<div class="bar mt"><i style="width:' + Math.round(l / t * 100) + '%"></i></div>'); vcSet('vc-st', 'Đang tải mô hình: ' + Math.round(l / 1048576) + ' / ' + Math.round(t / 1048576) + ' MB'); } } });
+  vcAsrKey = key; vcCfg()['dl_' + key] = 1; vcSave(); vcSet('vc-pg', ''); return vcAsr;
+}
+async function vcDecode(blob) {
+  const ab = await blob.arrayBuffer(), AC = window.AudioContext || window.webkitAudioContext, c = new AC(), buf = await new Promise((ok, no) => c.decodeAudioData(ab, ok, no)); try { c.close(); } catch (e) { }
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new OC(1, Math.max(1, Math.ceil(buf.duration * 16000)), 16000), src = oc.createBufferSource(); src.buffer = buf; src.connect(oc.destination); src.start();
+  return (await oc.startRendering()).getChannelData(0);
+}
+function vcRecord(run) {
+  return new Promise(async (res, rej) => {
+    let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { return rej(e); }
+    const chunks = [], mr = new MediaRecorder(st), AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(st).connect(an);
+    const buf = new Float32Array(an.fftSize); let spoke = false, last = Date.now(), t0 = Date.now(), done = false;
+    const fin = () => { if (done) return; done = true; clearInterval(iv); try { mr.stop(); } catch (e) { } };
+    const iv = setInterval(() => { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; const rms = Math.sqrt(s / buf.length), now = Date.now(); if (rms > 0.012) { spoke = true; last = now; } if ((spoke && now - last > 1400) || now - t0 > 12000 || (!spoke && now - t0 > 7000)) fin(); }, 100);
+    mr.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+    mr.onstop = () => { st.getTracks().forEach(t => t.stop()); try { ac.close(); } catch (e) { } res({ blob: new Blob(chunks, { type: mr.mimeType || 'audio/webm' }), spoke }); };
+    run.stop = fin; mr.start();
+  });
+}
+Object.assign(VA, {
+  vcDict() { const i = document.getElementById('vc-in'); if (i) { i.focus(); i.select(); } vcSet('vc-st', 'Bấm tổ hợp phím Win+H rồi nói câu hỏi. Khi chữ hiện trong ô, bấm “Hỏi” (hoặc Enter). Win+H dùng dịch vụ của Windows, cần có mạng.'); },
+  async vcOffListen() {
+    const btn = document.getElementById('vc-off'); if (vcOffRun) { if (vcOffRun.stop) vcOffRun.stop(); return; } vcUnlock();
+    if (!navigator.mediaDevices || !window.MediaRecorder) return vcSet('vc-st', 'Trình duyệt này chưa cho ghi âm trong app. Hãy gõ câu hỏi hoặc dùng Win+H.');
+    const run = vcOffRun = {}; const lbl = btn ? btn.innerHTML : '', reset = () => { vcOffRun = null; const b = document.getElementById('vc-off'); if (b) { b.innerHTML = lbl; b.disabled = false; } };
+    try {
+      if (btn) btn.disabled = true; const asr = await vcLoadAsr(); const b2 = document.getElementById('vc-off'); if (b2) { b2.disabled = false; b2.textContent = '🔴 Đang nghe... (bấm để dừng)'; }
+      vcSet('vc-st', 'Đang nghe, hãy nói. Dừng nói khoảng 1 giây là app tự dừng.');
+      const r = await vcRecord(run); if (!r.spoke) { reset(); return vcSet('vc-st', 'Không nghe thấy giọng nói, hãy thử lại gần micro hơn.'); }
+      const b3 = document.getElementById('vc-off'); if (b3) { b3.disabled = true; b3.textContent = '⏳ Đang chuyển giọng nói thành chữ...'; } vcSet('vc-st', 'Đang xử lý trên máy của bạn, vài giây...');
+      const data = window.__ASR_MOCK ? null : await vcDecode(r.blob), out = await asr(data, { language: 'vietnamese', task: 'transcribe', chunk_length_s: 30 }), tx = String(out && out.text || '').trim();
+      reset(); if (!tx) return vcSet('vc-st', 'Không nhận ra câu nói, hãy thử lại.');
+      const i = document.getElementById('vc-in'); if (i) i.value = tx; vcSet('vc-st', 'Đã nghe xong.'); vcAsk(tx);
+    } catch (e) {
+      reset(); const m = e && e.code === 'cancel' ? 'Đã huỷ tải mô hình.' : e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'Chưa được phép dùng micro. Hãy bật quyền micro cho trang này.' : e && e.name === 'NotFoundError' ? 'Không tìm thấy micro.' : 'Không chạy được nhận giọng nói trên máy (có thể không tải được mô hình do mạng, hoặc thiết bị quá yếu). Hãy gõ câu hỏi hoặc dùng Win+H.';
+      vcSet('vc-pg', ''); vcSet('vc-st', m);
+    }
+  }
+});
