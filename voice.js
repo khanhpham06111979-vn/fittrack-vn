@@ -83,7 +83,7 @@ const VC_TTS = [q => 'https://translate.google.com/translate_tts?ie=UTF-8&client
 function vcOnline(text) {
   vcOnlineStop(); const my = vcQueue, parts = vcChunks(text), C = vcCfg(), rate = Math.max(0.6, Math.min(1.25, 0.55 + C.pitch * 0.5)); let i = 0, ep = 0, codes = [];
   const hide = () => { const b = document.getElementById('vc-stop'); if (b) b.hidden = true; };
-  const giveUp = blocked => { if (my !== vcQueue) return; hide(); vcSet('vc-st', blocked ? 'Trình duyệt chặn tự phát âm thanh. Bấm “Nghe lại” để đọc.' : 'Giọng đọc trực tuyến không tải được (' + codes.join(', ') + '). Có thể mạng, trình duyệt hoặc dịch vụ đã chặn. <button class="btn sm" data-a="vcUseMms">Dùng giọng đọc tiếng Việt trên máy (tải một lần)</button>'); };
+  const giveUp = blocked => { if (my !== vcQueue) return; hide(); vcSet('vc-st', blocked ? 'Trình duyệt chặn tự phát âm thanh. Bấm “Nghe lại” để đọc.' : 'Giọng đọc trực tuyến không tải được (' + codes.join(', ') + '). Có thể mạng, trình duyệt hoặc dịch vụ đã chặn. <button class="btn sm" data-a="vcUseMms">Thử giọng đọc trên máy (thử nghiệm, chất lượng thấp)</button>'); };
   const next = () => {
     if (my !== vcQueue) return; if (i >= parts.length) return hide();
     const q = encodeURIComponent(parts[i]), a = vcAud = new Audio(VC_TTS[ep](q));
@@ -153,7 +153,7 @@ const VA = {
       <div id="vc-vl">${vcVoiceList()}</div>
       <label>Độ trầm: <b id="vc-pv">${vcCfg().pitch.toFixed(2)}</b> (thấp hơn là trầm hơn)</label><input type="range" min="0.3" max="1.2" step="0.05" value="${vcCfg().pitch}" data-vc="pitch" style="width:100%">
       <label>Tốc độ: <b id="vc-rv">${vcCfg().rate.toFixed(2)}</b></label><input type="range" min="0.6" max="1.3" step="0.05" value="${vcCfg().rate}" data-vc="rate" style="width:100%">
-      <label>Mô hình nhận giọng nói trên máy</label><select data-vc="model" data-str="1">${Object.entries(VC_MODELS).map(([k, m]) => `<option value="${k}" ${(vcCfg().model || 'base') === k ? 'selected' : ''}>${m[3]} (~${m[1]}, ${m[2]})</option>`).join('')}</select><div class="sub">Tải một lần rồi dùng offline. Mô hình lớn nghe chính xác hơn nhưng nặng hơn và xử lý lâu hơn.</div><label>Giọng tiếng Việt trực tuyến (dự phòng)</label><select data-vc="online" data-str="1"><option value="auto" ${vcCfg().online === 'auto' ? 'selected' : ''}>Tự dùng khi máy chưa có giọng tiếng Việt</option><option value="on" ${vcCfg().online === 'on' ? 'selected' : ''}>Luôn dùng</option><option value="mms" ${vcCfg().online === 'mms' ? 'selected' : ''}>Giọng tiếng Việt trên máy (tải một lần, không cần mạng sau đó)</option><option value="off" ${vcCfg().online === 'off' ? 'selected' : ''}>Tắt</option></select><div class="sub">Dùng dịch vụ đọc của Google qua mạng, chỉ gửi nội dung câu trả lời thời tiết. Giọng này là giọng nữ, app hạ độ trầm để nghe trầm hơn (độ trầm cũng làm đọc chậm hơn).</div><div class="sub mt">Mỗi trình duyệt có bộ giọng riêng, nên app nhớ giọng chọn riêng cho từng trình duyệt. ${esc(vcHelp())}</div></details>
+      <label>Mô hình nhận giọng nói trên máy</label><select data-vc="model" data-str="1">${Object.entries(VC_MODELS).map(([k, m]) => `<option value="${k}" ${(vcCfg().model || 'base') === k ? 'selected' : ''}>${m[3]} (~${m[1]}, ${m[2]})</option>`).join('')}</select><div class="sub">Tải một lần rồi dùng offline. Mô hình lớn nghe chính xác hơn nhưng nặng hơn và xử lý lâu hơn.</div><label>Giọng tiếng Việt trực tuyến (dự phòng)</label><select data-vc="online" data-str="1"><option value="auto" ${vcCfg().online === 'auto' ? 'selected' : ''}>Tự dùng khi máy chưa có giọng tiếng Việt</option><option value="on" ${vcCfg().online === 'on' ? 'selected' : ''}>Luôn dùng</option><option value="mms" ${vcCfg().online === 'mms' ? 'selected' : ''}>Giọng trên máy (thử nghiệm, chất lượng thấp, tải một lần)</option><option value="off" ${vcCfg().online === 'off' ? 'selected' : ''}>Tắt</option></select><div class="sub">Dùng dịch vụ đọc của Google qua mạng, chỉ gửi nội dung câu trả lời thời tiết. Giọng này là giọng nữ, app hạ độ trầm để nghe trầm hơn (độ trầm cũng làm đọc chậm hơn).</div><div class="sub mt">Mỗi trình duyệt có bộ giọng riêng, nên app nhớ giọng chọn riêng cho từng trình duyệt. ${esc(vcHelp())}</div></details>
     <div class="sub mt">Khi nói, trình duyệt (Chrome, Edge, Safari) có thể gửi âm thanh tới máy chủ của hãng để nhận dạng. App không lưu âm thanh. Gõ câu hỏi thì không gửi gì.</div>
     <button class="btn block mt" data-a="closeModal">Đóng</button>`);
   },
@@ -249,7 +249,7 @@ function vcMmsSay(text) {
     try {
       const tts = await vcLoadTts(); vcSet('vc-st', 'Đang tạo giọng đọc...');
       const AC = window.AudioContext || window.webkitAudioContext; vcMmsAC = vcMmsAC || new AC(); if (vcMmsAC.state === 'suspended') await vcMmsAC.resume();
-      const detune = Math.max(-1200, Math.min(400, Math.round((vcCfg().pitch - 1) * 700))), speed = Math.max(0.6, Math.min(1.4, vcCfg().rate));
+      const detune = Math.max(-400, Math.min(400, Math.round((vcCfg().pitch - 0.6) * 500))), speed = Math.max(0.7, Math.min(1.3, vcCfg().rate / 0.95));
       for (const part of parts) {
         if (my !== vcMmsRun) return; const o = await tts(part); if (my !== vcMmsRun) return;
         const buf = vcMmsAC.createBuffer(1, o.audio.length, o.sampling_rate); buf.copyToChannel(o.audio, 0);
