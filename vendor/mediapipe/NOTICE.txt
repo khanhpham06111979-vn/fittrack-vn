@@ -1,0 +1,4 @@
+MediaPipe Tasks Vision 0.10.14 (thư viện, wasm) và mô hình Pose Landmarker (lite, full)
+Copyright Google LLC. Giấy phép Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+Nguồn: https://www.npmjs.com/package/@mediapipe/tasks-vision , https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+Các tệp trong thư mục này được giữ nguyên nội dung, chỉ bỏ dòng sourceMappingURL của vision_bundle.js.
